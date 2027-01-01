@@ -14,11 +14,12 @@ button:disabled{opacity:.4}
 <script>
 const x=c.getContext('2d');
 // Spells boost every creature their wizard has out when cast: 'fast' doubles walking speed, 'tough' halves damage taken
+const ARM_REACH=60; // how far a multi-hit creature reaches for its extra targets
 const SPELL_TIME=6; // seconds a spell lasts
-// Creature numbers: attack speed, damage, hp, mana cost, walking speed (50 if left out)
+// Creature numbers: attack speed, damage, hp, mana cost, walking speed (50 if left out), enemies hit per attack (1 if left out)
 const BOOK={
  Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🛡️',cost:3,effect:'tough',col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
- Shark:{icon:'🦈',spell:{name:'Riptide',icon:'🌊',cost:3,effect:'fast',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,3,8,3]]}};
+ Shark:{icon:'🦈',spell:{name:'Riptide',icon:'🌊',cost:3,effect:'fast',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
 let you,foe,units,over,drag=null,last=0,think,want,flash=null,playing=false;
 function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;bar.append(b);return b}
 function menu(){
@@ -40,9 +41,9 @@ function cast(p){
   flash={text:s.icon+' '+s.name+'!',col:s.col,t:1};
   return true;
 }
-function summon(p,[name,icon,speed,dmg,hp,cost,walk=50]){
+function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
   if(over||p.mana<cost)return false;
-  p.mana-=cost;units.push({name,icon,dmg,walk,hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
+  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
   return true;
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -62,7 +63,11 @@ function step(dt){
     for(const o of units)if(o.side!=u.side&&o.hp>0&&dist(u,o)<best){t=o;best=dist(u,o)}
     const d=dist(u,t),go=u.walk*(u.fast>0?2:1)*dt;u.cd-=dt;u.fast-=dt;u.tough-=dt;
     if(d>32){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
-    else if(u.cd<=0){t.hp-=u.dmg/(t.tough>0?2:1);u.cd=u.wait}
+    else if(u.cd<=0){
+      const near=u.arms>1?[...units,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&o.hp>0&&dist(u,o)<=ARM_REACH).sort((a,b)=>dist(u,a)-dist(u,b)):[];
+      u.grab=[t,...near].slice(0,u.arms);u.cd=u.wait;
+      for(const o of u.grab)o.hp-=u.dmg/(o.tough>0?2:1);
+    }
   }
   units=units.filter(u=>u.hp>0);
   if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
@@ -73,6 +78,9 @@ function draw(){
   x.fillStyle='#263048';x.fillRect(0,0,360,270);x.fillStyle='#2b4034';x.fillRect(0,270,360,270);
   if(!playing){text('Choose your wizard',180,250,24);text('The other one is your rival',180,285);return}
   if(flash){x.globalAlpha=flash.t*.35;x.fillStyle=flash.col;x.fillRect(0,0,360,540);x.globalAlpha=1}
+  for(const u of units)if(u.arms>1&&u.cd>u.wait-.25)for(const o of u.grab){
+    x.strokeStyle='#ff8fc7';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(u.x,u.y);x.quadraticCurveTo((u.x+o.x)/2+12,(u.y+o.y)/2-12,o.x,o.y);x.stroke();
+  }
   for(const u of units){
     if(u.fast>0||u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
