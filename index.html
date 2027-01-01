@@ -13,13 +13,13 @@ button:disabled{opacity:.4}
 <div id="bar"></div>
 <script>
 const x=c.getContext('2d');
-// Spells boost every creature their wizard has out when cast: 'fast' doubles walking speed, 'tough' halves damage taken
+// Spell effects: 'tough' halves damage taken by every creature out when cast, 'surge' makes the wizard's mana refill faster
 const ARM_REACH=60; // how far a multi-hit creature reaches for its extra targets
-const SPELL_TIME=6; // seconds a spell lasts
+const SURGE=4; // how many times faster mana refills during a surge
 // Creature numbers: attack speed, damage, hp, mana cost, walking speed (50 if left out), enemies hit per attack (1 if left out)
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🛡️',cost:3,effect:'tough',col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
- Shark:{icon:'🦈',spell:{name:'Riptide',icon:'🌊',cost:3,effect:'fast',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
+ Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🛡️',cost:3,effect:'tough',time:6,col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,effect:'surge',time:4,col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
 let you,foe,units,over,drag=null,last=0,think,want,flash=null,puffs=[],playing=false;
 function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;bar.append(b);return b}
 function menu(){
@@ -28,22 +28,24 @@ function menu(){
 }
 function start(k){
   const other=Object.keys(BOOK).find(n=>n!=k);
-  you={x:180,y:480,hp:50,mana:3,side:1,...BOOK[k]};foe={x:180,y:60,hp:50,mana:1,side:-1,...BOOK[other]};
+  you={x:180,y:480,hp:50,mana:3,surge:0,side:1,...BOOK[k]};foe={x:180,y:60,hp:50,mana:1,surge:0,side:-1,...BOOK[other]};
   units=[];over='';think=0;drag=null;want=null;flash=null;puffs=[];playing=true;bar.innerHTML='';
   for(const card of you.cards)card.b=button(card[1]+' '+card[0]+'<br>'+card[5]+' mana',()=>summon(you,card));
   you.spell.b=button(you.spell.icon+' '+you.spell.name+'<br>'+you.spell.cost+' mana',()=>cast(you));
 }
 const army=p=>units.filter(u=>u.side==p.side&&u.hp>0);
+// Who a spell would land on right now: nobody means casting it would be a waste
+const targets=p=>p.spell.effect=='surge'?(p.surge>0?[]:[p]):army(p);
 function cast(p){
-  const s=p.spell,mine=army(p);
-  if(over||p.mana<s.cost||!mine.length)return false;
-  p.mana-=s.cost;for(const u of mine)u[s.effect]=SPELL_TIME;
+  const s=p.spell,on=targets(p);
+  if(over||p.mana<s.cost||!on.length)return false;
+  p.mana-=s.cost;for(const o of on)o[s.effect]=s.time;
   flash={text:s.icon+' '+s.name+'!',col:s.col,t:1};
   return true;
 }
 function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
   if(over||p.mana<cost)return false;
-  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,...home(p),side:p.side});
+  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,tough:0,...home(p),side:p.side});
   return true;
 }
 // Where creatures appear: just in front of their wizard
@@ -51,18 +53,18 @@ function home(p){return{x:p.x+Math.random()*30-15,y:p.y-p.side*30}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function step(dt){
   if(!playing||over)return;
-  for(const p of[you,foe])p.mana=Math.min(10,p.mana+dt*(.8));
+  for(const p of[you,foe]){p.mana=Math.min(10,p.mana+dt*.8*(p.surge>0?SURGE:1));p.surge-=dt}
   foe.x=180+Math.sin(last/1400)*130;
   think+=dt;
   if(flash&&(flash.t-=dt)<=0)flash=null;
-  // The rival only considers its spell with 2+ creatures out, and gives up on it if they all fall
-  if(want==foe.spell&&!army(foe).length)want=null;
-  if(!want){const picks=army(foe).length>1?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
+  // The rival only considers a creature spell with 2+ creatures out, and gives up on a spell that would be wasted
+  if(want==foe.spell&&!targets(foe).length)want=null;
+  if(!want){const picks=targets(foe).length>(foe.spell.effect=='surge'?0:1)?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
   if(think>1&&(want==foe.spell?cast(foe):summon(foe,want))){think=0;want=null}
   for(const u of units){
     let t=u.side==1?foe:you,best=110;
     for(const o of units)if(o.side!=u.side&&dist(u,o)<best){t=o;best=dist(u,o)}
-    const d=dist(u,t),go=u.walk*(u.fast>0?2:1)*dt;u.cd-=dt;u.fast-=dt;u.tough-=dt;u.target=t;
+    const d=dist(u,t),go=u.walk*dt;u.cd-=dt;u.tough-=dt;u.target=t;
     if(d>32){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
   }
   // Everyone in range strikes at the same moment, so who was summoned first doesn't matter
@@ -94,18 +96,18 @@ function draw(){
     x.strokeStyle='#ff8fc7';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(u.x,u.y);x.quadraticCurveTo((u.x+o.x)/2+12,(u.y+o.y)/2-12,o.x,o.y);x.stroke();
   }
   for(const u of units){
-    if(u.fast>0||u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
+    if(u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
     text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*u.hp/u.max,4);
   }
   for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
-  for(const p of[you,foe]){disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28)}
+  for(const p of[you,foe]){if(p.surge>0)disc(p,27,p.spell.col);disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28)}
   text('Rival ♥ '+Math.max(0,foe.hp),50,18);text('You ♥ '+Math.max(0,you.hp),46,524);
-  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?'#5fd0ff':'#ffffff30';x.fillRect(150+i*20,519,16,10)}
+  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(150+i*20,519,16,10)}
   if(flash)text(flash.text,180,255,28,flash.col);
   if(over){text(over,180,255,40);text('Tap the arena to choose again',180,295)}
   for(const card of you.cards)card.b.disabled=!!over||you.mana<card[5];
-  you.spell.b.disabled=!!over||you.mana<you.spell.cost||!army(you).length;
+  you.spell.b.disabled=!!over||you.mana<you.spell.cost||!targets(you).length;
 }
 c.onpointerdown=e=>{if(!playing)return;if(over){menu();return}c.setPointerCapture(e.pointerId);drag={px:e.clientX,py:e.clientY}};
 c.onpointermove=e=>{
