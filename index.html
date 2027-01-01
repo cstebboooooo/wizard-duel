@@ -8,24 +8,25 @@ canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:2/3;object-fit:contain;to
 #bar{display:flex;flex-direction:column;gap:6px;width:96%;max-width:460px;margin:6px 0 calc(8px + env(safe-area-inset-bottom));touch-action:none}
 .row{display:flex;gap:6px;align-items:center}
 button{flex:1;min-width:0;padding:10px 2px;font:700 14px system-ui;border:0;border-radius:12px;background:#4f7cff;color:#fff;touch-action:manipulation}
-.card{padding:5px 7px 6px;background:#2c4288;box-shadow:inset 0 0 0 2px #6f95ff;font-size:12px}
-.card.off{background:#262c3b;box-shadow:inset 0 0 0 2px #3a4257}
-.top{display:flex;justify-content:space-between;align-items:center;font-size:20px;line-height:24px}
-.cost{font-size:12px;line-height:18px;padding:0 7px;border-radius:9px;background:#5fd0ff;color:#0d1a2b}
+.card{padding:5px 8px 6px;background:#2c4288;box-shadow:inset 0 0 0 2px #6f95ff;font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:24px;line-height:28px}
+.cost{min-width:12px;padding:0 6px;border-radius:11px;background:#5fd0ff;color:#0d1a2b;font-size:15px;line-height:22px;text-align:center}
+.name{text-align:left;line-height:15px;color:#c9d4ee}
+.stats{display:flex;justify-content:space-between;line-height:17px;white-space:nowrap;letter-spacing:-.3px}
+.off{background:#262c3b;box-shadow:inset 0 0 0 2px #3a4257}
 .off .cost{background:#59647c;color:#fff}
-.name{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat{display:flex;justify-content:space-between;font-weight:500;font-size:11px;line-height:14px;color:#c9d4ee}
-.stat b{color:#fff}
-.power{height:76px;padding:4px 3px;font-size:12px;line-height:15px;background:#5b3fa8}
-.power i{display:block;font:500 11px/13px system-ui;color:#ddd6f5}
+.power{height:76px;padding:0;background:#5b3fa8;font-size:12px}
+.power b{display:block;font-size:28px;line-height:36px}
 .power.off{background:#262c3b}
+.card:active,.power:active{transform:scale(.94)}
 #stick{flex:none;width:84px;height:84px;border-radius:50%;background:#222a3c;box-shadow:inset 0 0 0 2px #4a5775;position:relative;touch-action:none}
 #knob{position:absolute;left:24px;top:24px;width:36px;height:36px;border-radius:50%;background:#8fa9ff;pointer-events:none}
 </style>
 <canvas id="c" width="360" height="540"></canvas>
 <div id="bar"></div>
 <script>
-const x=c.getContext('2d');
+const x=c.getContext('2d'),SHARP=Math.min(3,Math.max(2,Math.ceil(devicePixelRatio)));
+c.width=360*SHARP;c.height=540*SHARP;x.scale(SHARP,SHARP); // drawn at the screen's full resolution, still 360 x 540 in game units
 // Spell effects: 'tough' halves damage taken by every creature out when cast, 'surge' makes the wizard's mana pour in
 const SURGE=3; // extra mana per second during a surge
 // Mana: a slow trickle, plus Primal Shards the wizards walk over
@@ -34,12 +35,12 @@ const SHARD={mana:1,every:2,max:4,reach:28}; // mana each, seconds between shard
 // What both wizards can do themselves, for free but with a cooldown (seconds)
 const SHIELD={time:2,cooldown:10};
 const BLAST={radius:75,dmg:2,cooldown:8};
-const WALK={you:110,foe:70}; // wizard walking speed
+const WALK={you:170,foe:105}; // wizard walking speed
 const ARM_REACH=60; // how far a multi-hit creature reaches for its extra targets
 // Creature numbers: attack speed, damage, hp, mana cost, walking speed (50 if left out), enemies hit per attack (1 if left out)
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,about:'Half damage 6s',col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:10,effect:'surge',time:4,about:'+12 mana in 4s',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
+ Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:10,effect:'surge',time:4,col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
 let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,puffs=[],rings=[],playing=false;
 const keys=new Set(),stick={x:0,y:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -64,25 +65,32 @@ function start(k){
   you.buttons=you.cards.map(card=>quick(cardLabel(card),()=>summon(you,card),cards,'card'));
   makeStick(powers);
   you.powers=[
-    quick('🔮<br>Shield<i></i>',()=>shield(you),powers,'power'),
-    quick('💥<br>Shockwave<i></i>',()=>blast(you),powers,'power'),
-    quick(you.spell.icon+' '+you.spell.cost+' mana<br>'+you.spell.name+'<i></i>',()=>cast(you),powers,'power')];
+    quick('<b>🔮</b>Shield',()=>shield(you),powers,'power'),
+    quick('<b>💥</b>Shockwave',()=>blast(you),powers,'power'),
+    quick('<b>'+you.spell.icon+'</b>'+you.spell.name+' <span class="cost" style="font-size:12px;line-height:16px">'+you.spell.cost+'</span>',()=>cast(you),powers,'power')];
 }
-function cardLabel([name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
-  const stat=(k,v)=>'<div class="stat">'+k+'<b>'+v+'</b></div>';
-  return '<div class="top">'+icon+'<span class="cost">'+cost+' mana</span></div><div class="name">'+name+'</div>'
-    +stat('Health',hp)+stat('Damage',dmg+(arms>1?' × '+arms:''))+stat('Hits every',+(5/speed).toFixed(1)+'s')+stat('Walks',walk<50?'Slow':'Normal');
+function cardLabel([name,icon,speed,dmg,hp,cost,walk,arms=1]){
+  return '<div class="top">'+icon+'<span class="cost">'+cost+'</span></div><div class="name">'+name+'</div><div class="stats"><span>❤️'+hp
+    +'</span><span>⚔️'+dmg+(arms>1?'×'+arms:'')+'</span><span>⏱️'+(5/speed).toFixed(1)+'</span></div>';
+}
+// Once a game ends, the controls turn into a quick rematch
+function rematch(){
+  const ended=performance.now(),mine=Object.keys(BOOK).find(n=>BOOK[n].icon==you.icon),other=Object.keys(BOOK).find(n=>n!=mine);
+  const go=k=>()=>{if(performance.now()-ended>500)start(k)}; // ignore taps meant for the last fight
+  bar.innerHTML='';const r=row();button(you.icon+'<br>Play again',go(mine),r);button(foe.icon+'<br>Switch to '+other,go(other),r);
 }
 function makeStick(to){
   const s=document.createElement('div');s.id='stick';s.innerHTML='<div id="knob"></div>';to.append(s);
   const knob=s.firstChild,set=(a,b)=>{stick.x=a;stick.y=b;knob.style.transform='translate('+a*26+'px,'+b*26+'px)'};
-  let held=null;set(0,0);
+  let held=null,ox,oy;set(0,0);
   const move=e=>{
     if(e.pointerId!==held)return;
-    const r=s.getBoundingClientRect(),a=(e.clientX-r.left-r.width/2)/30,b=(e.clientY-r.top-r.height/2)/30,l=Math.max(1,Math.hypot(a,b));
-    set(a/l,b/l);
+    const a=e.clientX-ox,b=e.clientY-oy,l=Math.hypot(a,b);
+    if(l<5)return set(0,0);
+    set(a/l,b/l); // always full speed, so a small push is enough
+    if(l>24){ox=e.clientX-a/l*24;oy=e.clientY-b/l*24} // the centre follows the thumb, so turning back is instant
   };
-  s.onpointerdown=e=>{if(held!==null)return;held=e.pointerId;s.setPointerCapture(held);move(e)};
+  s.onpointerdown=e=>{if(held!==null)return;const r=s.getBoundingClientRect();ox=r.left+r.width/2;oy=r.top+r.height/2;held=e.pointerId;s.setPointerCapture(held);move(e)};
   s.onpointermove=move;
   s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{if(e.pointerId===held){held=null;set(0,0)}};
 }
@@ -96,7 +104,6 @@ onkeydown=e=>{
 };
 onkeyup=e=>keys.delete(e.code);
 onblur=()=>keys.clear();
-c.onclick=()=>{if(playing&&over)menu()};
 
 // ---- Actions ----
 function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
@@ -197,6 +204,7 @@ function step(dt){
   puffs=puffs.filter(p=>(p.t-=dt)>0);rings=rings.filter(r=>(r.t-=dt)>0);
   units=units.filter(u=>u.hp>0);
   if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
+  if(over)rematch();
 }
 
 // ---- Drawing ----
@@ -212,7 +220,7 @@ function draw(){
   x.fillStyle='#263048';x.fillRect(0,0,360,270);x.fillStyle='#2b4034';x.fillRect(0,270,360,270);
   if(!playing){
     text('Choose your wizard',180,215,24);text('The other one is your rival',180,248);
-    gem({x:180,y:292});text('Walk over Primal Shards to gather mana,',180,325);text('then spend it on creatures',180,345);return;
+    gem({x:180,y:292});text('Grab Primal Shards for mana',180,325);return;
   }
   if(flash){x.globalAlpha=flash.t*.35;x.fillStyle=flash.col;x.fillRect(0,0,360,540);x.globalAlpha=1}
   shards.forEach(gem);
@@ -222,7 +230,7 @@ function draw(){
   for(const u of units){
     if(u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
-    text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*Math.max(0,u.hp)/u.max,4);
+    x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*Math.max(0,u.hp)/u.max,4);
   }
   for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
   for(const r of rings){x.globalAlpha=r.t/.4;circle(r,BLAST.radius*(1-r.t/.4*.7),r.side==1?'#9db8ff':'#ff9aa6',7);x.globalAlpha=1}
@@ -230,19 +238,20 @@ function draw(){
     if(p.surge>0)disc(p,27,p.spell.col);disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
     if(p.shield>0){disc(p,32,'#b9a5ff40');circle(p,32,'#d9ceff',3)}
   }
-  text('Rival ♥ '+Math.ceil(Math.max(0,foe.hp)),50,18);text('You ♥ '+Math.ceil(Math.max(0,you.hp)),46,524);
-  text('Mana '+Math.floor(you.mana),122,524,12,'#5fd0ff');
-  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(154+i*20,519,16,10)}
-  if(clock<5&&!flash&&!over)text('Collect Primal Shards for mana',180,285,15,'#e3c2ff');
+  text('♥ '+Math.ceil(Math.max(0,foe.hp)),180,20,18,'#ff8d99');text('♥ '+Math.ceil(Math.max(0,you.hp)),38,523,18);text(Math.floor(you.mana),88,523,18,'#5fd0ff');
+  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(106+i*24.5,516,21,14)}
+  if(clock<5&&!flash&&!over)text('Grab Primal Shards for mana',180,285,15,'#e3c2ff');
   if(flash)text(flash.text,180,255,28,flash.col);
-  if(over){text(over,180,255,40);text('Tap the arena to choose again',180,295)}
-  you.cards.forEach((card,i)=>you.buttons[i].classList.toggle('off',!!over||you.mana<card[5]));
-  const [s,b,m]=you.powers,cool=(el,left,idle,usable=true)=>{
-    el.classList.toggle('off',!!over||left>0||!usable);
-    const t=left>0?'Ready in '+Math.ceil(left):idle,i=el.querySelector('i');if(i.textContent!=t)i.textContent=t;
+  if(over){text(over,180,255,40);return}
+  you.cards.forEach((card,i)=>you.buttons[i].classList.toggle('off',you.mana<card[5]));
+  // A power shows its countdown in place of its icon
+  const show=(el,left,icon,usable=true)=>{
+    el.classList.toggle('off',left>0||!usable);
+    const t=left>0?''+Math.ceil(left):icon,i=el.firstChild;if(i.textContent!=t)i.textContent=t;
   };
-  cool(s,you.cd.shield,'Blocks '+SHIELD.time+'s');cool(b,you.cd.blast,BLAST.dmg+' dmg nearby');
-  cool(m,you.cd.spell,you.spell.about,you.mana>=you.spell.cost&&targets(you).length>0);
+  const [s,b,m]=you.powers;
+  show(s,you.cd.shield,'🔮');show(b,you.cd.blast,'💥');
+  show(m,you.cd.spell,you.spell.icon,you.mana>=you.spell.cost&&targets(you).length>0);
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
