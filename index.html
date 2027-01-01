@@ -3,120 +3,247 @@
 <title>Dinosaur vs Shark</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-body{margin:0;background:#141821;color:#fff;font:16px system-ui;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
-canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:2/3;touch-action:none}
-#bar{display:flex;gap:6px;width:96%;margin:8px 0 calc(8px + env(safe-area-inset-bottom))}
-button{flex:1;padding:10px 2px;font:700 14px system-ui;border:0;border-radius:12px;background:#4f7cff;color:#fff;touch-action:manipulation}
-button:disabled{opacity:.4}
+body{margin:0;background:#141821;color:#fff;font:16px system-ui;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:2/3;object-fit:contain;touch-action:none}
+#bar{display:flex;flex-direction:column;gap:6px;width:96%;max-width:460px;margin:6px 0 calc(8px + env(safe-area-inset-bottom));touch-action:none}
+.row{display:flex;gap:6px;align-items:center}
+button{flex:1;min-width:0;padding:10px 2px;font:700 14px system-ui;border:0;border-radius:12px;background:#4f7cff;color:#fff;touch-action:manipulation}
+.card{padding:5px 7px 6px;background:#2c4288;box-shadow:inset 0 0 0 2px #6f95ff;font-size:12px}
+.card.off{background:#262c3b;box-shadow:inset 0 0 0 2px #3a4257}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:20px;line-height:24px}
+.cost{font-size:12px;line-height:18px;padding:0 7px;border-radius:9px;background:#5fd0ff;color:#0d1a2b}
+.off .cost{background:#59647c;color:#fff}
+.name{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat{display:flex;justify-content:space-between;font-weight:500;font-size:11px;line-height:14px;color:#c9d4ee}
+.stat b{color:#fff}
+.power{height:76px;padding:4px 3px;font-size:12px;line-height:15px;background:#5b3fa8}
+.power i{display:block;font:500 11px/13px system-ui;color:#ddd6f5}
+.power.off{background:#262c3b}
+#stick{flex:none;width:84px;height:84px;border-radius:50%;background:#222a3c;box-shadow:inset 0 0 0 2px #4a5775;position:relative;touch-action:none}
+#knob{position:absolute;left:24px;top:24px;width:36px;height:36px;border-radius:50%;background:#8fa9ff;pointer-events:none}
 </style>
 <canvas id="c" width="360" height="540"></canvas>
 <div id="bar"></div>
 <script>
 const x=c.getContext('2d');
-// Spell effects: 'tough' halves damage taken by every creature out when cast, 'surge' makes the wizard's mana refill faster
+// Spell effects: 'tough' halves damage taken by every creature out when cast, 'surge' makes the wizard's mana pour in
+const SURGE=3; // extra mana per second during a surge
+// Mana: a slow trickle, plus Primal Shards the wizards walk over
+const TRICKLE=8; // seconds per free mana
+const SHARD={mana:1,every:2,max:4,reach:28}; // mana each, seconds between shards, most waiting on one side, pickup distance
+// What both wizards can do themselves, for free but with a cooldown (seconds)
+const SHIELD={time:2,cooldown:10};
+const BLAST={radius:75,dmg:2,cooldown:8};
+const WALK={you:110,foe:70}; // wizard walking speed
 const ARM_REACH=60; // how far a multi-hit creature reaches for its extra targets
-const SURGE=4; // how many times faster mana refills during a surge
 // Creature numbers: attack speed, damage, hp, mana cost, walking speed (50 if left out), enemies hit per attack (1 if left out)
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🛡️',cost:3,effect:'tough',time:6,col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,effect:'surge',time:4,col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
-let you,foe,units,over,drag=null,last=0,think,want,flash=null,puffs=[],playing=false;
-function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;bar.append(b);return b}
-function menu(){
-  playing=false;units=[];over='';bar.innerHTML='';
-  for(const k in BOOK)button(BOOK[k].icon+'<br>Play '+k,()=>start(k));
+ Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,about:'Half damage 6s',col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:10,effect:'surge',time:4,about:'+12 mana in 4s',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
+let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,puffs=[],rings=[],playing=false;
+const keys=new Set(),stick={x:0,y:0};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+// ---- Controls ----
+function row(){const d=document.createElement('div');d.className='row';bar.append(d);return d}
+function button(label,fn,to){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;to.append(b);return b}
+// In-game buttons act on touch-down: phones don't send clicks while another finger holds the joystick
+function quick(label,fn,to,cls){
+  const b=button(label,e=>{if(e.detail==0)fn()},to);b.className=cls;b.onpointerdown=fn;return b;
 }
+function menu(){
+  playing=false;units=[];shards=[];over='';bar.innerHTML='';
+  const r=row();for(const k in BOOK)button(BOOK[k].icon+'<br>Play '+k,()=>start(k),r);
+}
+function wizard(name,side,mana){return{x:180,y:side==1?440:100,hp:50,mana,surge:0,shield:0,cd:{shield:0,blast:0,spell:0},shardIn:1,side,...BOOK[name]}}
 function start(k){
-  const other=Object.keys(BOOK).find(n=>n!=k);
-  you={x:180,y:480,hp:50,mana:3,surge:0,side:1,...BOOK[k]};foe={x:180,y:60,hp:50,mana:1,surge:0,side:-1,...BOOK[other]};
-  units=[];over='';think=0;drag=null;want=null;flash=null;puffs=[];playing=true;bar.innerHTML='';
-  for(const card of you.cards)card.b=button(card[1]+' '+card[0]+'<br>'+card[5]+' mana',()=>summon(you,card));
-  you.spell.b=button(you.spell.icon+' '+you.spell.name+'<br>'+you.spell.cost+' mana',()=>cast(you));
+  you=wizard(k,1,3);foe=wizard(Object.keys(BOOK).find(n=>n!=k),-1,2);
+  units=[];shards=[];over='';think=clock=0;want=flash=null;puffs=[];rings=[];playing=true;bar.innerHTML='';
+  const cards=row(),powers=row();
+  you.buttons=you.cards.map(card=>quick(cardLabel(card),()=>summon(you,card),cards,'card'));
+  makeStick(powers);
+  you.powers=[
+    quick('🔮<br>Shield<i></i>',()=>shield(you),powers,'power'),
+    quick('💥<br>Shockwave<i></i>',()=>blast(you),powers,'power'),
+    quick(you.spell.icon+' '+you.spell.cost+' mana<br>'+you.spell.name+'<i></i>',()=>cast(you),powers,'power')];
+}
+function cardLabel([name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
+  const stat=(k,v)=>'<div class="stat">'+k+'<b>'+v+'</b></div>';
+  return '<div class="top">'+icon+'<span class="cost">'+cost+' mana</span></div><div class="name">'+name+'</div>'
+    +stat('Health',hp)+stat('Damage',dmg+(arms>1?' × '+arms:''))+stat('Hits every',+(5/speed).toFixed(1)+'s')+stat('Walks',walk<50?'Slow':'Normal');
+}
+function makeStick(to){
+  const s=document.createElement('div');s.id='stick';s.innerHTML='<div id="knob"></div>';to.append(s);
+  const knob=s.firstChild,set=(a,b)=>{stick.x=a;stick.y=b;knob.style.transform='translate('+a*26+'px,'+b*26+'px)'};
+  let held=null;set(0,0);
+  const move=e=>{
+    if(e.pointerId!==held)return;
+    const r=s.getBoundingClientRect(),a=(e.clientX-r.left-r.width/2)/30,b=(e.clientY-r.top-r.height/2)/30,l=Math.max(1,Math.hypot(a,b));
+    set(a/l,b/l);
+  };
+  s.onpointerdown=e=>{if(held!==null)return;held=e.pointerId;s.setPointerCapture(held);move(e)};
+  s.onpointermove=move;
+  s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{if(e.pointerId===held){held=null;set(0,0)}};
+}
+// Keyboard: WASD or arrows to walk, 1-3 to summon, Q shield, E shockwave, R spell
+onkeydown=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  keys.add(e.code);if(!playing||e.repeat)return;
+  const n=['Digit1','Digit2','Digit3'].indexOf(e.code);
+  if(n>=0)summon(you,you.cards[n]);
+  if(e.code=='KeyQ')shield(you);if(e.code=='KeyE')blast(you);if(e.code=='KeyR')cast(you);
+};
+onkeyup=e=>keys.delete(e.code);
+onblur=()=>keys.clear();
+c.onclick=()=>{if(playing&&over)menu()};
+
+// ---- Actions ----
+function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
+  if(over||p.mana<cost)return false;
+  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
+  return true;
 }
 const army=p=>units.filter(u=>u.side==p.side&&u.hp>0);
 // Who a spell would land on right now: nobody means casting it would be a waste
-const targets=p=>p.spell.effect=='surge'?(p.surge>0?[]:[p]):army(p);
+const targets=p=>p.spell.effect=='surge'?[p]:army(p);
 function cast(p){
   const s=p.spell,on=targets(p);
-  if(over||p.mana<s.cost||!on.length)return false;
-  p.mana-=s.cost;for(const o of on)o[s.effect]=s.time;
+  if(over||p.mana<s.cost||p.cd.spell>0||!on.length)return false;
+  p.mana-=s.cost;p.cd.spell=s.cooldown;for(const o of on)o[s.effect]=s.time;
   flash={text:s.icon+' '+s.name+'!',col:s.col,t:1};
   return true;
 }
-function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
-  if(over||p.mana<cost)return false;
-  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,tough:0,...home(p),side:p.side});
+function shield(p){
+  if(over||p.cd.shield>0)return false;
+  p.shield=SHIELD.time;p.cd.shield=SHIELD.cooldown;return true;
+}
+function blast(p){
+  if(over||p.cd.blast>0)return false;
+  p.cd.blast=BLAST.cooldown;rings.push({x:p.x,y:p.y,t:.4,side:p.side});
+  for(const u of units)if(u.side!=p.side&&u.hp>0&&dist(u,p)<=BLAST.radius&&hurt(u,BLAST.dmg))sendBack(u);
   return true;
 }
-// Where creatures appear: just in front of their wizard
-function home(p){return{x:p.x+Math.random()*30-15,y:p.y-p.side*30}}
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// Returns whether any damage got through
+function hurt(o,dmg){
+  if(o.shield>0)return false;
+  o.hp-=dmg/(o.tough>0?2:1);return true;
+}
+// A creature that survives a hit goes back to the start of its side, keeping its health and everything else
+function sendBack(u){
+  puffs.push({x:u.x,y:u.y,t:.4});
+  if(u.hp>0){u.x=clamp((u.side==1?you:foe).x+Math.random()*30-15,20,340);u.y=u.side==1?465:75;u.grab=[]}
+}
+
+// ---- Each moment of play ----
+function walk(p,a,b,speed,dt){
+  const l=Math.max(1,Math.hypot(a,b));
+  p.x=clamp(p.x+a/l*speed*dt,22,338);
+  p.y=p.side==1?clamp(p.y+b/l*speed*dt,312,495):clamp(p.y+b/l*speed*dt,45,228);
+}
+function rival(dt){
+  // Heads for the nearest shard
+  const goal=shards.filter(s=>s.side==-1).sort((a,b)=>dist(foe,a)-dist(foe,b))[0];
+  if(goal){const d=dist(foe,goal)||1;walk(foe,(goal.x-foe.x)/d,(goal.y-foe.y)/d,WALK.foe,dt)}
+  think+=dt;
+  if(think<.7)return;
+  think=0;
+  const danger=units.filter(u=>u.side==1&&u.hp>0).map(u=>dist(u,foe));
+  if(danger.some(d=>d<BLAST.radius)&&!blast(foe)&&danger.some(d=>d<40))shield(foe);
+  // Only considers a creature spell with 2+ creatures out, and gives up on a spell it can't use
+  const ready=foe.cd.spell<=0&&targets(foe).length>(foe.spell.effect=='surge'?0:1);
+  if(want==foe.spell&&!ready)want=null;
+  if(!want){const picks=ready?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
+  if(want==foe.spell?cast(foe):summon(foe,want))want=null;
+}
 function step(dt){
   if(!playing||over)return;
-  for(const p of[you,foe]){p.mana=Math.min(10,p.mana+dt*.8*(p.surge>0?SURGE:1));p.surge-=dt}
-  foe.x=180+Math.sin(last/1400)*130;
-  think+=dt;
+  clock+=dt;
+  const on=(...k)=>k.some(n=>keys.has(n))?1:0;
+  walk(you,stick.x+on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),stick.y+on('KeyS','ArrowDown')-on('KeyW','ArrowUp'),WALK.you,dt);
+  for(const p of[you,foe]){
+    p.mana+=dt/TRICKLE+(p.surge>0?SURGE*Math.min(dt,p.surge):0);
+    p.surge-=dt;p.shield-=dt;for(const k in p.cd)p.cd[k]-=dt;
+    if((p.shardIn-=dt)<=0){
+      p.shardIn=SHARD.every;
+      if(shards.filter(s=>s.side==p.side).length<SHARD.max)shards.push({x:30+Math.random()*300,y:(p.side==1?320:55)+Math.random()*165,side:p.side});
+    }
+    shards=shards.filter(s=>{
+      if(s.side!=p.side||p.mana>=10||dist(s,p)>SHARD.reach)return true;
+      p.mana+=SHARD.mana;
+    });
+    p.mana=Math.min(10,p.mana);
+  }
+  rival(dt);
   if(flash&&(flash.t-=dt)<=0)flash=null;
-  // The rival only considers a creature spell with 2+ creatures out, and gives up on a spell that would be wasted
-  if(want==foe.spell&&!targets(foe).length)want=null;
-  if(!want){const picks=targets(foe).length>(foe.spell.effect=='surge'?0:1)?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
-  if(think>1&&(want==foe.spell?cast(foe):summon(foe,want))){think=0;want=null}
   for(const u of units){
+    if(u.hp<=0)continue;
     let t=u.side==1?foe:you,best=110;
-    for(const o of units)if(o.side!=u.side&&dist(u,o)<best){t=o;best=dist(u,o)}
+    for(const o of units)if(o.side!=u.side&&o.hp>0&&dist(u,o)<best){t=o;best=dist(u,o)}
     const d=dist(u,t),go=u.walk*dt;u.cd-=dt;u.tough-=dt;u.target=t;
     if(d>32){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
   }
   // Everyone in range strikes at the same moment, so who was summoned first doesn't matter
-  const hurt=new Set();
-  for(const u of units){
+  const struck=new Set(),fighters=units.filter(u=>u.hp>0);
+  for(const u of fighters){
     const t=u.target;
     if(u.cd>0||dist(u,t)>32)continue;
-    const near=u.arms>1?[...units,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&dist(u,o)<=ARM_REACH).sort((a,b)=>dist(u,a)-dist(u,b)):[];
+    const near=u.arms>1?[...fighters,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&dist(u,o)<=ARM_REACH).sort((a,b)=>dist(u,a)-dist(u,b)):[];
     const hit=[t,...near].slice(0,u.arms);u.cd=u.wait;
     u.grab=hit.map(o=>({x:o.x,y:o.y}));
-    for(const o of hit){o.hp-=u.dmg/(o.tough>0?2:1);hurt.add(o)}
+    for(const o of hit)if(hurt(o,u.dmg))struck.add(o);
   }
-  // A creature that survives a hit goes back to its wizard, keeping its health and everything else
-  for(const u of units)if(hurt.has(u)){
-    puffs.push({x:u.x,y:u.y,t:.4});
-    if(u.hp>0){Object.assign(u,home(u.side==1?you:foe));u.grab=[]}
-  }
-  puffs=puffs.filter(p=>(p.t-=dt)>0);
+  for(const u of fighters)if(struck.has(u))sendBack(u);
+  puffs=puffs.filter(p=>(p.t-=dt)>0);rings=rings.filter(r=>(r.t-=dt)>0);
   units=units.filter(u=>u.hp>0);
   if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
 }
+
+// ---- Drawing ----
 function text(s,a,b,size=14,col='#fff'){x.fillStyle=col;x.font='700 '+size+'px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(s,a,b)}
 function disc(o,r,col){x.fillStyle=col;x.beginPath();x.arc(o.x,o.y,r,0,7);x.fill()}
+function circle(o,r,col,w){x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.arc(o.x,o.y,r,0,7);x.stroke()}
+function gem(s){
+  const r=9+Math.sin(last/300+s.x);disc(s,16,'#c77dff30');
+  x.beginPath();x.moveTo(s.x,s.y-r*1.3);x.lineTo(s.x+r*.8,s.y);x.lineTo(s.x,s.y+r*1.3);x.lineTo(s.x-r*.8,s.y);x.closePath();
+  x.fillStyle='#c77dff';x.fill();x.strokeStyle='#f3e3ff';x.lineWidth=1.5;x.stroke();
+}
 function draw(){
   x.fillStyle='#263048';x.fillRect(0,0,360,270);x.fillStyle='#2b4034';x.fillRect(0,270,360,270);
-  if(!playing){text('Choose your wizard',180,250,24);text('The other one is your rival',180,285);return}
+  if(!playing){
+    text('Choose your wizard',180,215,24);text('The other one is your rival',180,248);
+    gem({x:180,y:292});text('Walk over Primal Shards to gather mana,',180,325);text('then spend it on creatures',180,345);return;
+  }
   if(flash){x.globalAlpha=flash.t*.35;x.fillStyle=flash.col;x.fillRect(0,0,360,540);x.globalAlpha=1}
+  shards.forEach(gem);
   for(const u of units)if(u.arms>1&&u.cd>u.wait-.25)for(const o of u.grab){
     x.strokeStyle='#ff8fc7';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(u.x,u.y);x.quadraticCurveTo((u.x+o.x)/2+12,(u.y+o.y)/2-12,o.x,o.y);x.stroke();
   }
   for(const u of units){
     if(u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
-    text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*u.hp/u.max,4);
+    text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*Math.max(0,u.hp)/u.max,4);
   }
   for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
-  for(const p of[you,foe]){if(p.surge>0)disc(p,27,p.spell.col);disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28)}
-  text('Rival ♥ '+Math.max(0,foe.hp),50,18);text('You ♥ '+Math.max(0,you.hp),46,524);
-  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(150+i*20,519,16,10)}
+  for(const r of rings){x.globalAlpha=r.t/.4;circle(r,BLAST.radius*(1-r.t/.4*.7),r.side==1?'#9db8ff':'#ff9aa6',7);x.globalAlpha=1}
+  for(const p of[you,foe]){
+    if(p.surge>0)disc(p,27,p.spell.col);disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
+    if(p.shield>0){disc(p,32,'#b9a5ff40');circle(p,32,'#d9ceff',3)}
+  }
+  text('Rival ♥ '+Math.ceil(Math.max(0,foe.hp)),50,18);text('You ♥ '+Math.ceil(Math.max(0,you.hp)),46,524);
+  text('Mana '+Math.floor(you.mana),122,524,12,'#5fd0ff');
+  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(154+i*20,519,16,10)}
+  if(clock<5&&!flash&&!over)text('Collect Primal Shards for mana',180,285,15,'#e3c2ff');
   if(flash)text(flash.text,180,255,28,flash.col);
   if(over){text(over,180,255,40);text('Tap the arena to choose again',180,295)}
-  for(const card of you.cards)card.b.disabled=!!over||you.mana<card[5];
-  you.spell.b.disabled=!!over||you.mana<you.spell.cost||!targets(you).length;
+  you.cards.forEach((card,i)=>you.buttons[i].classList.toggle('off',!!over||you.mana<card[5]));
+  const [s,b,m]=you.powers,cool=(el,left,idle,usable=true)=>{
+    el.classList.toggle('off',!!over||left>0||!usable);
+    const t=left>0?'Ready in '+Math.ceil(left):idle,i=el.querySelector('i');if(i.textContent!=t)i.textContent=t;
+  };
+  cool(s,you.cd.shield,'Blocks '+SHIELD.time+'s');cool(b,you.cd.blast,BLAST.dmg+' dmg nearby');
+  cool(m,you.cd.spell,you.spell.about,you.mana>=you.spell.cost&&targets(you).length>0);
 }
-c.onpointerdown=e=>{if(!playing)return;if(over){menu();return}c.setPointerCapture(e.pointerId);drag={px:e.clientX,py:e.clientY}};
-c.onpointermove=e=>{
-  if(!drag||over)return;const k=360/c.getBoundingClientRect().width;
-  you.x=Math.max(22,Math.min(338,you.x+(e.clientX-drag.px)*k));
-  you.y=Math.max(292,Math.min(495,you.y+(e.clientY-drag.py)*k));
-  drag={px:e.clientX,py:e.clientY};
-};
-c.onpointerup=c.onpointercancel=()=>drag=null;
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
 </script>
