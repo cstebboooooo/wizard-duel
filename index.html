@@ -20,7 +20,7 @@ const SPELL_TIME=6; // seconds a spell lasts
 const BOOK={
  Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🛡️',cost:3,effect:'tough',col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
  Shark:{icon:'🦈',spell:{name:'Riptide',icon:'🌊',cost:3,effect:'fast',col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,30],['Octopus','🐙',7,1,8,3,50,3]]}};
-let you,foe,units,over,drag=null,last=0,think,want,flash=null,playing=false;
+let you,foe,units,over,drag=null,last=0,think,want,flash=null,puffs=[],playing=false;
 function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;bar.append(b);return b}
 function menu(){
   playing=false;units=[];over='';bar.innerHTML='';
@@ -29,7 +29,7 @@ function menu(){
 function start(k){
   const other=Object.keys(BOOK).find(n=>n!=k);
   you={x:180,y:480,hp:50,mana:3,side:1,...BOOK[k]};foe={x:180,y:60,hp:50,mana:1,side:-1,...BOOK[other]};
-  units=[];over='';think=0;drag=null;want=null;flash=null;playing=true;bar.innerHTML='';
+  units=[];over='';think=0;drag=null;want=null;flash=null;puffs=[];playing=true;bar.innerHTML='';
   for(const card of you.cards)card.b=button(card[1]+' '+card[0]+'<br>'+card[5]+' mana',()=>summon(you,card));
   you.spell.b=button(you.spell.icon+' '+you.spell.name+'<br>'+you.spell.cost+' mana',()=>cast(you));
 }
@@ -43,9 +43,11 @@ function cast(p){
 }
 function summon(p,[name,icon,speed,dmg,hp,cost,walk=50,arms=1]){
   if(over||p.mana<cost)return false;
-  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
+  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,...home(p),side:p.side});
   return true;
 }
+// Where creatures appear: just in front of their wizard
+function home(p){return{x:p.x+Math.random()*30-15,y:p.y-p.side*30}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function step(dt){
   if(!playing||over)return;
@@ -58,17 +60,27 @@ function step(dt){
   if(!want){const picks=army(foe).length>1?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
   if(think>1&&(want==foe.spell?cast(foe):summon(foe,want))){think=0;want=null}
   for(const u of units){
-    if(u.hp<=0)continue;
     let t=u.side==1?foe:you,best=110;
-    for(const o of units)if(o.side!=u.side&&o.hp>0&&dist(u,o)<best){t=o;best=dist(u,o)}
-    const d=dist(u,t),go=u.walk*(u.fast>0?2:1)*dt;u.cd-=dt;u.fast-=dt;u.tough-=dt;
+    for(const o of units)if(o.side!=u.side&&dist(u,o)<best){t=o;best=dist(u,o)}
+    const d=dist(u,t),go=u.walk*(u.fast>0?2:1)*dt;u.cd-=dt;u.fast-=dt;u.tough-=dt;u.target=t;
     if(d>32){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
-    else if(u.cd<=0){
-      const near=u.arms>1?[...units,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&o.hp>0&&dist(u,o)<=ARM_REACH).sort((a,b)=>dist(u,a)-dist(u,b)):[];
-      u.grab=[t,...near].slice(0,u.arms);u.cd=u.wait;
-      for(const o of u.grab)o.hp-=u.dmg/(o.tough>0?2:1);
-    }
   }
+  // Everyone in range strikes at the same moment, so who was summoned first doesn't matter
+  const hurt=new Set();
+  for(const u of units){
+    const t=u.target;
+    if(u.cd>0||dist(u,t)>32)continue;
+    const near=u.arms>1?[...units,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&dist(u,o)<=ARM_REACH).sort((a,b)=>dist(u,a)-dist(u,b)):[];
+    const hit=[t,...near].slice(0,u.arms);u.cd=u.wait;
+    u.grab=hit.map(o=>({x:o.x,y:o.y}));
+    for(const o of hit){o.hp-=u.dmg/(o.tough>0?2:1);hurt.add(o)}
+  }
+  // A creature that survives a hit goes back to its wizard, keeping its health and everything else
+  for(const u of units)if(hurt.has(u)){
+    puffs.push({x:u.x,y:u.y,t:.4});
+    if(u.hp>0){Object.assign(u,home(u.side==1?you:foe));u.grab=[]}
+  }
+  puffs=puffs.filter(p=>(p.t-=dt)>0);
   units=units.filter(u=>u.hp>0);
   if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
 }
@@ -86,6 +98,7 @@ function draw(){
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
     text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*u.hp/u.max,4);
   }
+  for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
   for(const p of[you,foe]){disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28)}
   text('Rival ♥ '+Math.max(0,foe.hp),50,18);text('You ♥ '+Math.max(0,you.hp),46,524);
   for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?'#5fd0ff':'#ffffff30';x.fillRect(150+i*20,519,16,10)}

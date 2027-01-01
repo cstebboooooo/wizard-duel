@@ -4,6 +4,7 @@ A browser game: pick a wizard (Dinosaur or Shark), summon creatures with mana, a
 
 - The whole game is in `index.html`. Open that file in a browser to play it.
 - Creature attack speed, damage, health, mana cost, walking speed and enemies hit per attack are in the `BOOK` list near the top of the script.
+- When a creature takes damage and survives, it goes back to its wizard with the health it has left.
 - Each side has one spell, cast on all its creatures that are out at that moment: Dinosaur's Stone Hide halves the damage they take, Shark's Riptide doubles their walking speed. Cost is in `BOOK`; duration is `SPELL_TIME`.
 - Live site: https://wizard-duel-peach.vercel.app
 
