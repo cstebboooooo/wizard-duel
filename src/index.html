@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dinosaur vs Shark</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+body{margin:0;background:#141821;color:#fff;font:16px system-ui;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:2/3;touch-action:none}
+#bar{display:flex;gap:6px;width:96%;margin:8px 0 calc(8px + env(safe-area-inset-bottom))}
+button{flex:1;padding:10px 2px;font:700 14px system-ui;border:0;border-radius:12px;background:#4f7cff;color:#fff;touch-action:manipulation}
+button:disabled{opacity:.4}
+</style>
+<canvas id="c" width="360" height="540"></canvas>
+<div id="bar"></div>
+<script>
+const x=c.getContext('2d');
+// Creature numbers: attack speed, damage, hp, mana cost
+const BOOK={
+ Dinosaur:{icon:'🦕',cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
+ Shark:{icon:'🦈',cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',10,10,20,8],['Octopus','🐙',7,3,8,3]]}};
+let you,foe,units,over,drag=null,last=0,think,want,playing=false;
+function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=fn;bar.append(b);return b}
+function menu(){
+  playing=false;units=[];over='';bar.innerHTML='';
+  for(const k in BOOK)button(BOOK[k].icon+'<br>Play '+k,()=>start(k));
+}
+function start(k){
+  const other=Object.keys(BOOK).find(n=>n!=k);
+  you={x:180,y:480,hp:50,mana:3,side:1,...BOOK[k]};foe={x:180,y:60,hp:50,mana:1,side:-1,...BOOK[other]};
+  units=[];over='';think=0;drag=null;want=null;playing=true;bar.innerHTML='';
+  for(const card of you.cards)card.b=button(card[1]+' '+card[0]+'<br>'+card[5]+' mana',()=>summon(you,card));
+}
+function summon(p,[name,icon,speed,dmg,hp,cost]){
+  if(over||p.mana<cost)return false;
+  p.mana-=cost;units.push({name,icon,dmg,hp,max:hp,wait:5/speed,cd:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
+  return true;
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function step(dt){
+  if(!playing||over)return;
+  for(const p of[you,foe])p.mana=Math.min(10,p.mana+dt*(.8));
+  foe.x=180+Math.sin(last/1400)*130;
+  think+=dt;
+  want=want||foe.cards[Math.floor(Math.random()*3)];
+  if(think>1&&summon(foe,want)){think=0;want=null}
+  for(const u of units){
+    if(u.hp<=0)continue;
+    let t=u.side==1?foe:you,best=110;
+    for(const o of units)if(o.side!=u.side&&o.hp>0&&dist(u,o)<best){t=o;best=dist(u,o)}
+    const d=dist(u,t);u.cd-=dt;
+    if(d>32){u.x+=(t.x-u.x)/d*50*dt;u.y+=(t.y-u.y)/d*50*dt}
+    else if(u.cd<=0){t.hp-=u.dmg;u.cd=u.wait}
+  }
+  units=units.filter(u=>u.hp>0);
+  if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
+}
+function text(s,a,b,size=14,col='#fff'){x.fillStyle=col;x.font='700 '+size+'px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(s,a,b)}
+function disc(o,r,col){x.fillStyle=col;x.beginPath();x.arc(o.x,o.y,r,0,7);x.fill()}
+function draw(){
+  x.fillStyle='#263048';x.fillRect(0,0,360,270);x.fillStyle='#2b4034';x.fillRect(0,270,360,270);
+  if(!playing){text('Choose your wizard',180,250,24);text('The other one is your rival',180,285);return}
+  for(const u of units){
+    disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
+    text(u.name,u.x,u.y+25,10);x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*u.hp/u.max,4);
+  }
+  for(const p of[you,foe]){disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28)}
+  text('Rival ♥ '+Math.max(0,foe.hp),50,18);text('You ♥ '+Math.max(0,you.hp),46,524);
+  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?'#5fd0ff':'#ffffff30';x.fillRect(150+i*20,519,16,10)}
+  if(over){text(over,180,255,40);text('Tap the arena to choose again',180,295)}
+  for(const card of you.cards)card.b.disabled=!!over||you.mana<card[5];
+}
+c.onpointerdown=e=>{if(!playing)return;if(over){menu();return}c.setPointerCapture(e.pointerId);drag={px:e.clientX,py:e.clientY}};
+c.onpointermove=e=>{
+  if(!drag||over)return;const k=360/c.getBoundingClientRect().width;
+  you.x=Math.max(22,Math.min(338,you.x+(e.clientX-drag.px)*k));
+  you.y=Math.max(292,Math.min(495,you.y+(e.clientY-drag.py)*k));
+  drag={px:e.clientX,py:e.clientY};
+};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
+menu();requestAnimationFrame(loop);
+</script>
