@@ -42,4 +42,6 @@ Keys: WASD or arrows walk, `1`-`4` summon, `Q` Shield, `E` Shockwave, `R` spell,
 
 ## Sign-in
 
-Optional. Without it, match history is saved in the browser. To switch it on, follow `supabase/README.md`.
+Players can make a profile with a username and password (`src/data/profiles.ts`). It keeps people who share a device apart, but it lives only in that browser: it isn't real security, doesn't carry over to other devices, and a forgotten password can't be reset.
+
+For real accounts that work on every device, follow `supabase/README.md`. Those replace the profiles; matches saved under a profile aren't moved over.

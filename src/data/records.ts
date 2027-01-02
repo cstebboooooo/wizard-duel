@@ -1,10 +1,12 @@
 // Match history, win/loss record and sign-in. Everything works signed out (saved on this device).
+// Without a backend, signing in means a profile on this device (profiles.ts) and nothing is ever uploaded.
 // Matches are always saved here first and uploaded afterwards, so a bad connection never loses one.
 import { create } from 'zustand'
 import type { WizardName } from '../sim/config'
 import { type MatchResult, useGame } from '../game/store'
 import { session } from '../game/session'
 import { configured, connect, dropSession, googleEnabled, hasSession, type Remote, RemoteError, returned } from './remote'
+import { profiles } from './profiles'
 import { type Entry, hasStats, NOTE_MAX, prefs, shelf, toMatch } from './shelf'
 
 export { hasStats, NOTE_MAX } from './shelf'
@@ -14,7 +16,7 @@ export interface Account { id: string; name: string; email: string | null }
 export interface Tally { wins: number; losses: number }
 
 interface RecordsState {
-  /** False when no backend is configured: sign-in is unavailable and everything stays on this device */
+  /** False when no backend is configured: accounts are profiles on this device and nothing leaves it */
   online: boolean
   account: Account | null
   /** Newest first, official and unofficial alike. Old ones keep only their result: check hasStats() before showing more */
@@ -55,10 +57,13 @@ function show() {
 }
 function change(edit: (entries: Entry[]) => Entry[]) { shelf.change(edit); show() }
 
+/** Someone's match, marked for uploading if there's anywhere to upload it */
+const owned = (owner: string | null, match: MatchResult): Entry => (owner && configured ? { owner, pending: 'match', match } : { owner, match })
+
 function add(result: MatchResult) {
   const match = toMatch(result), owner = get().account?.id ?? null
   if (!match) return
-  change((all) => (all.some((e) => e.match.id === match.id) ? all : [owner ? { owner, pending: 'match', match } : { owner, match }, ...all]))
+  change((all) => (all.some((e) => e.match.id === match.id) ? all : [owned(owner, match), ...all]))
   void sync()
 }
 
@@ -102,7 +107,7 @@ function message(e: unknown) {
 
 async function sync() {
   const owner = get().account?.id
-  if (!owner) return
+  if (!owner || !configured) return
   if (busy) { again = true; return }
   if (pulled === owner && !get().waiting) return set({ status: 'idle', error: null })
   busy = true
@@ -185,7 +190,8 @@ export const records = {
     if (started) return
     started = true
     session.onEnd(add)
-    const last = configured && hasSession() ? prefs.get<Account>('account') : null
+    const known = prefs.get<Account>('account')
+    const last = configured ? (hasSession() ? known : null) : typeof known?.id === 'string' ? profiles.find(known.id) : null
     if (typeof last?.id === 'string' && typeof last.name === 'string') set({ account: last })
     show()
     addEventListener('storage', (e) => { if (e.key === shelf.KEY) show() })
@@ -206,7 +212,7 @@ export const records = {
 
   async rate(id: string, rating: MatchResult['rating'], text: string) {
     const said = { rating, note: text.slice(0, NOTE_MAX) }
-    change((all) => all.map((e) => (e.match.id !== id ? e : { ...e, ...(e.owner && { pending: e.pending ?? 'rating' }), match: { ...e.match, ...said } })))
+    change((all) => all.map((e) => (e.match.id !== id ? e : { ...e, ...(e.owner && configured && { pending: e.pending ?? 'rating' }), match: { ...e.match, ...said } })))
     const { lastResult } = useGame.getState()
     if (lastResult?.id === id) useGame.setState({ lastResult: { ...lastResult, ...said } })
     void sync()
@@ -214,6 +220,9 @@ export const records = {
 
   /** Emails a sign-in link. Throws an Error whose message can be shown as is, like the rest of these */
   async signIn(email: string) { await reach((r) => r.emailLink(email.trim())) },
+  /** Profiles on this device, for when there's no backend */
+  async createProfile(name: string, password: string) { setAccount(await profiles.create(name.slice(0, NAME_MAX), password)) },
+  async openProfile(name: string, password: string) { setAccount(await profiles.open(name, password)) },
   async signInWithGoogle() { await reach((r) => r.google()) },
   async signOut() {
     const owner = get().account?.id
@@ -221,6 +230,8 @@ export const records = {
     pulled = null
     setAccount(null)
     set({ status: 'idle', error: null })
+    // A profile's matches have no other copy, so they stay for next time
+    if (!configured) return
     // Leaves nothing of theirs behind for the next person, except what isn't uploaded yet
     change((all) => all.filter((e) => e.owner !== owner || e.pending))
     try { await client?.signOut() } catch { /* offline: signed out here all the same */ }
@@ -229,7 +240,8 @@ export const records = {
   async rename(name: string) {
     const { account } = get(), to = name.trim().slice(0, NAME_MAX)
     if (!account || !to) return
-    await reach((r) => r.rename(account.id, to))
+    if (configured) await reach((r) => r.rename(account.id, to))
+    else profiles.rename(account.id, to)
     if (get().account?.id === account.id) setAccount({ ...account, name: to })
   },
 
@@ -237,7 +249,7 @@ export const records = {
   takeFound() {
     const owner = get().account?.id
     if (!owner) return
-    change((all) => all.map((e) => (isFound(e, owner) ? { owner, pending: 'match', match: e.match } : e)))
+    change((all) => all.map((e) => (isFound(e, owner) ? owned(owner, e.match) : e)))
     void sync()
   },
   /** They're someone else's. Doesn't ask this account about them again */

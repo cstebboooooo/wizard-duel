@@ -95,11 +95,11 @@ function TunedNotice() {
 }
 
 function MenuBar() {
-  const { online, account, matches } = useRecords(), total = tally(matches)
+  const { account, matches } = useRecords(), total = tally(matches)
   return (
     <nav className="m-bar" aria-label="Menu">
       <button className="m-account" onClick={() => session.openPanel('account')}>
-        <b>{account?.name ?? (online ? 'Sign in' : 'Your record')}</b>
+        <b>{account?.name ?? 'Sign in'}</b>
         <span className="num">{total.wins + total.losses ? record(total) : 'No matches yet'}</span>
       </button>
       <button className="quiet" onClick={() => session.openPanel('history')}>Match history</button>

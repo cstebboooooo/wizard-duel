@@ -25,8 +25,8 @@ export function Account() {
     const d = dialog.current!
     // The browser keeps focus inside while it's open and puts it back where it was on close
     d.showModal()
-    const email = matchMedia('(hover: hover)').matches && d.querySelector<HTMLElement>('input[type=email]')
-    ;(email || title.current!).focus()
+    const field = matchMedia('(hover: hover)').matches && d.querySelector<HTMLElement>('input[type=email], #a-user')
+    ;(field || title.current!).focus()
     return () => d.close()
   }, [])
   return (
@@ -39,17 +39,40 @@ export function Account() {
     >
       <div className="sheet a-sheet">
         <header className="a-head">
-          <h2 id="a-title" ref={title} tabIndex={-1}>{account ? 'Your account' : 'Your record'}</h2>
+          <h2 id="a-title" ref={title} tabIndex={-1}>{account ? (online ? 'Your account' : 'Your profile') : 'Your record'}</h2>
           <button className="quiet" onClick={session.closePanel}>Close</button>
         </header>
-        {!online ? <p className="muted a-lead">Matches are saved on this device. Sign-in isn’t set up yet.</p>
-          : account ? <SignedIn key={account.id} />
+        {account ? <SignedIn key={account.id} />
+          : !online ? <Profile />
           : status === 'loading' ? <p className="muted a-lead" role="status">Signing you in…</p>
           : <SignIn />}
         <Record />
         {account && <button className="quiet a-out" onClick={() => void records.signOut()}>Sign out</button>}
       </div>
     </dialog>
+  )
+}
+
+/** Username and password, kept on this device only */
+function Profile() {
+  const [fresh, setFresh] = useState(true), [name, setName] = useState(''), [password, setPassword] = useState(''), { busy, error, run } = useTask()
+  const submit = (e: FormEvent) => { e.preventDefault(); void run(() => (fresh ? records.createProfile : records.openProfile)(name, password)) }
+  return (
+    <form onSubmit={submit}>
+      <p className="muted a-lead">
+        {fresh ? 'Make a profile to keep your own record on this device. It won’t show up on other devices, and a forgotten password can’t be reset.'
+          : 'Sign in to a profile made on this device.'}
+      </p>
+      <label htmlFor="a-user">Username</label>
+      <div className="a-row"><input id="a-user" required pattern=".*\S.*" title="Type a username" maxLength={NAME_MAX} autoComplete="username" autoCapitalize="none" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} /></div>
+      <label htmlFor="a-pass" className="a-next">Password</label>
+      <div className="a-row">
+        <input id="a-pass" type="password" required maxLength={100} autoComplete={fresh ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <button className="a-wide" disabled={busy}>{fresh ? 'Create profile' : 'Sign in'}</button>
+      <Problem>{busy ? null : error}</Problem>
+      <button type="button" className="quiet a-wide" key={String(fresh)} onClick={() => { setFresh(!fresh); void run(async () => {}) }}>{fresh ? 'I already have a profile' : 'Make a new profile'}</button>
+    </form>
   )
 }
 
@@ -79,7 +102,7 @@ function SignIn() {
 }
 
 function SignedIn() {
-  const { account, found } = useRecords()
+  const { online, account, found } = useRecords()
   const [name, setName] = useState<string | null>(null), { busy, error, run } = useTask()
   if (!account) return null
   const save = (e: FormEvent) => { e.preventDefault(); void run(() => records.rename(name!), () => setName(null)) }
@@ -95,7 +118,7 @@ function SignedIn() {
         </div>
       ) : (
         <form onSubmit={save}>
-          <label htmlFor="a-name">Display name</label>
+          <label htmlFor="a-name">{online ? 'Display name' : 'Username'}</label>
           <div className="a-row">
             <input id="a-name" autoFocus required pattern=".*\S.*" maxLength={NAME_MAX} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
             <button disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
@@ -104,13 +127,13 @@ function SignedIn() {
           <Problem>{error}</Problem>
         </form>
       )}
-      <Sync />
+      {online ? <Sync /> : <p className="muted a-sync">Your matches are saved on this device.</p>}
       {found > 0 && (
         <section className="a-box">
           <h3>Are these yours?</h3>
           <p>{count(found, 'match', 'matches')} {found === 1 ? 'was' : 'were'} played on this device while signed out.</p>
           <div className="a-row">
-            <button onClick={records.takeFound}>Add to my account</button>
+            <button onClick={records.takeFound}>{online ? 'Add to my account' : 'Add to my profile'}</button>
             <button className="quiet" onClick={records.leaveFound}>Not mine</button>
           </div>
         </section>

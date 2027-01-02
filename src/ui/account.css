@@ -6,6 +6,7 @@
 .a-sheet form label { display: block; margin-bottom: 6px; font-weight: 600 }
 .a-sheet input { flex: 1 1 180px; min-width: 0; min-height: 44px; font-size: 16px }
 .a-sheet button { min-height: 44px }
+.a-sheet form .a-next { margin-top: 12px }
 .a-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px }
 .a-head h2 { margin: 0; outline: none }
 .a-sheet .a-lead { margin-bottom: 16px }
