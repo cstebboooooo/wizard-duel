@@ -7,7 +7,7 @@ A browser game: pick a wizard (Dinosaur or Shark), summon creatures with mana, a
 - When a creature takes damage and survives, it goes back to the start of its side with the health it has left.
 - Mana trickles in very slowly (`TRICKLE`). Most of it comes from walking your wizard over Primal Shards (`SHARD`), using the on-screen joystick, or WASD / arrow keys.
 - Both wizards can Shield themselves (`SHIELD`) and send out a Shockwave that hurts nearby enemy creatures (`BLAST`). Both are free but have a cooldown.
-- Each side also has one spell: Dinosaur's Stone Hide halves the damage taken by its creatures that are out at that moment, Shark's High Tide gives a burst of mana (`SURGE`). Cost, duration and cooldown are in `BOOK`.
+- Each side also has one spell: Dinosaur's Stone Hide halves the damage taken by its creatures that are out at that moment, Shark's High Tide doubles the walking speed of its creatures that are out. Cost, duration and cooldown are in `BOOK`.
 - Keyboard: 1-3 summon, Q Shield, E Shockwave, R spell.
 - Live site: https://wizard-duel-peach.vercel.app
 

@@ -27,8 +27,7 @@ button{flex:1;min-width:0;padding:10px 2px;font:700 14px system-ui;border:0;bord
 <script>
 const x=c.getContext('2d'),SHARP=Math.min(3,Math.max(2,Math.ceil(devicePixelRatio)));
 c.width=360*SHARP;c.height=540*SHARP;x.scale(SHARP,SHARP); // drawn at the screen's full resolution, still 360 x 540 in game units
-// Spell effects: 'tough' halves damage taken by every creature out when cast, 'surge' makes the wizard's mana pour in
-const SURGE=3; // extra mana per second during a surge
+// Spells boost every creature their wizard has out when cast: 'fast' doubles walking speed, 'tough' halves damage taken
 // Mana: a slow trickle, plus Primal Shards the wizards walk over
 const TRICKLE=10; // seconds per free mana
 const SHARD={mana:1,every:2.6,max:3,reach:28}; // mana each, seconds between shards, most waiting on one side, pickup distance
@@ -40,7 +39,7 @@ const ARM_REACH=60; // how far a multi-hit creature reaches for its extra target
 // Creature numbers: attack speed, damage, hp, mana cost, walking speed (40 if left out), enemies hit per attack (1 if left out)
 const BOOK={
  Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['T-Rex','🦖',2,10,10,4],['Stegosaurus','🦎',2,3,12,1],['Ankylosaurus','🐊',2,6,15,3]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:10,effect:'surge',time:4,col:'#4dffe1'},cards:[['Fish','🐟',7,1,3,1],['Pirate Ship','⛵',4,12,20,8,24],['Octopus','🐙',7,1,8,3,40,3]]}};
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:12,effect:'fast',time:6,col:'#4dffe1'},cards:[['Fish','🐟',7,3,7,1],['Pirate Ship','⛵',4,12,24,7,24],['Octopus','🐙',7,1,18,2,40,3]]}};
 let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,puffs=[],rings=[],playing=false;
 const keys=new Set(),stick={x:0,y:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -57,7 +56,7 @@ function menu(){
   playing=false;units=[];shards=[];over='';bar.innerHTML='';
   const r=row();for(const k in BOOK)button(BOOK[k].icon+'<br>Play '+k,()=>start(k),r);
 }
-function wizard(name,side,mana){return{x:180,y:side==1?440:100,hp:40,mana,surge:0,shield:0,cd:{shield:0,blast:0,spell:0},shardIn:1,side,...BOOK[name]}}
+function wizard(name,side,mana){return{x:180,y:side==1?440:100,hp:40,mana,shield:0,cd:{shield:0,blast:0,spell:0},shardIn:1,side,...BOOK[name]}}
 function start(k){
   you=wizard(k,1,3);foe=wizard(Object.keys(BOOK).find(n=>n!=k),-1,2);
   units=[];shards=[];over='';think=clock=0;want=flash=null;puffs=[];rings=[];playing=true;bar.innerHTML='';
@@ -108,14 +107,12 @@ onblur=()=>keys.clear();
 // ---- Actions ----
 function summon(p,[name,icon,speed,dmg,hp,cost,walk=40,arms=1]){
   if(over||p.mana<cost)return false;
-  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
+  p.mana-=cost;units.push({name,icon,dmg,walk,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,x:p.x+Math.random()*30-15,y:p.y-p.side*30,side:p.side});
   return true;
 }
 const army=p=>units.filter(u=>u.side==p.side&&u.hp>0);
-// Who a spell would land on right now: nobody means casting it would be a waste
-const targets=p=>p.spell.effect=='surge'?[p]:army(p);
 function cast(p){
-  const s=p.spell,on=targets(p);
+  const s=p.spell,on=army(p);
   if(over||p.mana<s.cost||p.cd.spell>0||!on.length)return false;
   p.mana-=s.cost;p.cd.spell=s.cooldown;for(const o of on)o[s.effect]=s.time;
   flash={text:s.icon+' '+s.name+'!',col:s.col,t:1};
@@ -157,8 +154,8 @@ function rival(dt){
   think=0;
   const danger=units.filter(u=>u.side==1&&u.hp>0).map(u=>dist(u,foe));
   if(danger.some(d=>d<BLAST.radius)&&!blast(foe)&&danger.some(d=>d<40))shield(foe);
-  // Only considers a creature spell with 2+ creatures out, and gives up on a spell it can't use
-  const ready=foe.cd.spell<=0&&targets(foe).length>(foe.spell.effect=='surge'?0:1);
+  // Only considers its spell with 2+ creatures out, and gives up on a spell it can't use
+  const ready=foe.cd.spell<=0&&army(foe).length>1;
   if(want==foe.spell&&!ready)want=null;
   if(!want){const picks=ready?[...foe.cards,foe.spell]:foe.cards;want=picks[Math.floor(Math.random()*picks.length)]}
   if(want==foe.spell?cast(foe):summon(foe,want))want=null;
@@ -169,8 +166,8 @@ function step(dt){
   const on=(...k)=>k.some(n=>keys.has(n))?1:0;
   walk(you,stick.x+on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),stick.y+on('KeyS','ArrowDown')-on('KeyW','ArrowUp'),WALK.you,dt);
   for(const p of[you,foe]){
-    p.mana+=dt/TRICKLE+(p.surge>0?SURGE*Math.min(dt,p.surge):0);
-    p.surge-=dt;p.shield-=dt;for(const k in p.cd)p.cd[k]-=dt;
+    p.mana+=dt/TRICKLE;
+    p.shield-=dt;for(const k in p.cd)p.cd[k]-=dt;
     if((p.shardIn-=dt)<=0){
       p.shardIn=SHARD.every;
       if(shards.filter(s=>s.side==p.side).length<SHARD.max)shards.push({x:30+Math.random()*300,y:(p.side==1?320:55)+Math.random()*165,side:p.side});
@@ -187,7 +184,7 @@ function step(dt){
     if(u.hp<=0)continue;
     let t=u.side==1?foe:you,best=110;
     for(const o of units)if(o.side!=u.side&&o.hp>0&&dist(u,o)<best){t=o;best=dist(u,o)}
-    const d=dist(u,t),go=u.walk*dt;u.cd-=dt;u.tough-=dt;u.target=t;
+    const d=dist(u,t),go=u.walk*(u.fast>0?2:1)*dt;u.cd-=dt;u.fast-=dt;u.tough-=dt;u.target=t;
     if(d>32){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
   }
   // Everyone in range strikes at the same moment, so who was summoned first doesn't matter
@@ -228,18 +225,18 @@ function draw(){
     x.strokeStyle='#ff8fc7';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(u.x,u.y);x.quadraticCurveTo((u.x+o.x)/2+12,(u.y+o.y)/2-12,o.x,o.y);x.stroke();
   }
   for(const u of units){
-    if(u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
+    if(u.fast>0||u.tough>0)disc(u,21,(u.side==1?you:foe).spell.col);
     disc(u,17,u.side==1?'#4f7cffaa':'#e0485aaa');text(u.icon,u.x,u.y+1,22);
     x.fillStyle='#fff';x.fillRect(u.x-15,u.y-24,30*Math.max(0,u.hp)/u.max,4);
   }
   for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
   for(const r of rings){x.globalAlpha=r.t/.4;circle(r,BLAST.radius*(1-r.t/.4*.7),r.side==1?'#9db8ff':'#ff9aa6',7);x.globalAlpha=1}
   for(const p of[you,foe]){
-    if(p.surge>0)disc(p,27,p.spell.col);disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
+    disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
     if(p.shield>0){disc(p,32,'#b9a5ff40');circle(p,32,'#d9ceff',3)}
   }
   text('♥ '+Math.ceil(Math.max(0,foe.hp)),180,20,18,'#ff8d99');text('♥ '+Math.ceil(Math.max(0,you.hp)),38,523,18);text(Math.floor(you.mana),88,523,18,'#5fd0ff');
-  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?(you.surge>0?you.spell.col:'#5fd0ff'):'#ffffff30';x.fillRect(106+i*24.5,516,21,14)}
+  for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?'#5fd0ff':'#ffffff30';x.fillRect(106+i*24.5,516,21,14)}
   if(clock<5&&!flash&&!over)text('Grab Primal Shards for mana',180,285,15,'#e3c2ff');
   if(flash)text(flash.text,180,255,28,flash.col);
   if(over){text(over,180,255,40);return}
@@ -251,7 +248,7 @@ function draw(){
   };
   const [s,b,m]=you.powers;
   show(s,you.cd.shield,'🔮');show(b,you.cd.blast,'💥');
-  show(m,you.cd.spell,you.spell.icon,you.mana>=you.spell.cost&&targets(you).length>0);
+  show(m,you.cd.spell,you.spell.icon,you.mana>=you.spell.cost&&army(you).length>0);
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
