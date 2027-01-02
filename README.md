@@ -2,17 +2,44 @@
 
 A browser game: pick a wizard (Dinosaur or Shark), summon creatures with mana, and beat your rival.
 
-- The whole game is in `index.html`. Open that file in a browser to play it.
-- Creature attack speed, damage, health, mana cost, walking speed, size, armor and enemies hit per attack are in the `BOOK` list near the top of the script. Creatures of size `HEAVY` or more glow, shake the arena and get a red card. 1 health is 1 pip.
-- Attacks have a wind-up (`windup`), then land on whoever is within `REACH`, so a wizard can step or Shield out of one. `ATTACK_GAP` sets the time between attacks for everyone: raise it to slow all fights down.
-- When a creature takes damage and survives, it is thrown back with the health it has left. The bigger the attacker, the further the throw (`push`). If it was already winding up, its blow lands first.
-- Summons and spells take time to cast (`CAST`). A wizard casts one thing at a time, and a tap during a cast lines up the next one.
-- Mana trickles in very slowly (`TRICKLE`). Most of it comes from walking your wizard over shards, using the on-screen joystick, or WASD / arrow keys. Dinosaur's are fossils that lie still and grow from 1 to 3 mana unless an enemy creature tramples them; Shark's swim past in schools and are gone if missed. Both are tuned to earn about the same; the numbers are under `gather` in `BOOK`.
-- Both wizards can Shield themselves (`SHIELD`) and send out a Shockwave that hurts nearby enemy creatures (`BLAST`). Both are free but have a cooldown. Shield is instant.
-- Each side also has one spell: Dinosaur's Stone Hide halves the damage taken by its creatures that are out at that moment, Shark's High Tide doubles the walking speed of its creatures that are out. Cost, duration and cooldown are in `BOOK`.
-- A creature is thrown all the way back to its own side after landing one hit on a wizard, even if the wizard's Shield blocks it.
-- Armor (yellow pips) soaks up one whole hit per point, and a creature that loses armor isn't thrown back.
-- Keyboard: 1-4 summon, Q Shield, E Shockwave, R spell.
-- Live site: https://wizard-duel-peach.vercel.app
+Live site: https://wizard-duel-peach.vercel.app. Changes on `main` go live automatically, usually within a minute.
 
-Changes saved to the `main` branch go live automatically, usually within a minute.
+## Run it
+
+```sh
+pnpm install
+pnpm dev      # play at http://localhost:5173
+pnpm test
+pnpm build
+```
+
+## Change the game
+
+- **Try an idea without code:** press `` ` `` in the game for dev mode. Change any number while you play, then copy the share link so others can play your version.
+- **Make it permanent:** every number is in `src/sim/config.ts`. In-game descriptions are written from those numbers, so they update themselves.
+- **Change the rules:** `src/sim/engine.ts`. No drawing or browser code in there, so it can also run thousands of matches by itself (dev mode's balance check does).
+
+`test/golden.test.ts` checks that the game still plays exactly like the original single-file version in `test/legacy`. It is **meant** to fail the first time you change a rule or number on purpose: delete it and `test/legacy` then.
+
+| Where | What |
+|---|---|
+| `src/sim` | The rules, the numbers, and what things say about themselves |
+| `src/game` | The running match: start, pause, speed, keyboard, presets |
+| `src/render` | Drawing the arena |
+| `src/ui` | Menus, panels, stats, dev mode |
+| `src/data` | Match history and sign-in |
+
+## How it plays
+
+- Mana trickles in very slowly. Most of it comes from walking your wizard over shards. Dinosaur's are fossils that lie still and grow unless an enemy creature tramples them; Shark's swim past in schools and are gone if missed.
+- Summons and spells take time to cast. A wizard casts one thing at a time, and a tap during a cast lines up the next one.
+- Attacks have a wind-up, then land on whoever is still within reach, so a wizard can step or Shield out of one.
+- A creature that takes damage and survives is thrown back. The bigger the attacker, the further the throw. If it was already winding up, its blow lands first.
+- Armor (yellow pips) soaks up one whole hit per point, and a creature that loses armor isn't thrown.
+- A creature is thrown back to its own side after hitting a wizard, even if Shield blocks it.
+
+Keys: WASD or arrows walk, `1`-`4` summon, `Q` Shield, `E` Shockwave, `R` spell, `P` or `Space` pause, `F` full screen, `` ` `` dev mode.
+
+## Sign-in
+
+Optional. Without it, match history is saved in the browser. To switch it on, follow `supabase/README.md`.

@@ -1,0 +1,135 @@
+/* The sheet stays put; only its middle scrolls, so the buttons are always in reach */
+.s-layer { animation: s-in .25s ease-out }
+@keyframes s-in { from { opacity: 0 } }
+.s-sheet { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-height: calc(100dvh - 32px); outline: 0 }
+.s-head, .s-foot { flex: none; display: flex; align-items: center; gap: 12px 16px; padding: 16px 24px }
+.s-head { border-bottom: 1px solid var(--line) }
+.s-head h2, .s-head p { margin: 0 }
+.s-head h2 { line-height: 1.2 }
+.s-head p { font-size: 14px }
+.s-nowrap { white-space: nowrap }
+.s-faces { display: flex; align-items: center; gap: 8px; font-size: 32px; line-height: 1 }
+.s-faces small { font-size: 13px; color: var(--muted) }
+.s-close { margin-left: auto }
+.s-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 20px 24px 24px; overscroll-behavior: contain }
+.s-foot { border-top: 1px solid var(--line); flex-wrap: wrap; justify-content: space-between }
+.s-actions { display: flex; gap: 8px }
+.s-actions button:first-child { padding-inline: 28px }
+
+.s-rate { display: flex; align-items: center; gap: 8px; min-height: 42px; flex: 1 1 320px; min-width: 0 }
+.s-rate > span { font-size: 14px; white-space: nowrap }
+.s-rate button { font-size: 20px; line-height: 1; padding: 10px 13px }
+.s-rate button[aria-pressed=true] { background: var(--you); box-shadow: 0 0 0 2px var(--text) }
+.s-rate input { flex: 1; min-width: 0; max-width: 300px }
+
+.s-stats { display: grid; gap: 24px }
+.s-stats h3 { margin: 0 0 10px; font-size: 17px }
+.s-stats h4 { margin: 0; font-size: 14px }
+.s-small { font-size: 13px; margin: 8px 0 0 }
+.s-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.s-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px }
+.s-pair > * { min-width: 0 }
+
+.s-you { --side: var(--you); --side-soft: var(--you-soft) }
+.s-foe { --side: var(--foe); --side-soft: var(--foe-soft) }
+
+/* Names a side with a short stroke of its colour beside ordinary text */
+.s-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap }
+.s-key::before { content: ''; width: 12px; height: 3px; border-radius: 2px; background: var(--side) }
+
+.s-headline { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px }
+/* A fixed column for the number, so both bars start level and share one scale */
+.s-dealt { display: grid; grid-template-columns: 136px 1fr; gap: 0 12px; align-items: center }
+.s-who { grid-column: 1 / -1; font-weight: 700 }
+.s-big { font-size: 48px; font-weight: 700; line-height: 1.1 }
+.s-dealt-bar { display: grid; gap: 5px; font-size: 13px; min-width: 0 }
+.s-split { display: flex; flex-wrap: wrap; gap: 2px 14px }
+.s-swatch { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap }
+.s-swatch::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--side) }
+.s-swatch.s-creatures::before { background: var(--side-soft) }
+.s-bar { display: flex; gap: 2px; width: 100%; height: 14px }
+.s-bar i { background: var(--side); min-width: 2px }
+.s-bar i.s-creatures { background: var(--side-soft) }
+.s-bar i:last-child { border-radius: 0 4px 4px 0 }
+
+.s-tuned { padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); font-size: 14px }
+.s-tuned ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none }
+.s-tuned li { padding: 2px 9px; border-radius: 6px; background: var(--surface); font-size: 13px }
+
+.s-chart { margin: 0 }
+.s-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 4px; font-size: 13px }
+.s-read { display: flex; gap: 12px }
+.s-plot { touch-action: pan-y; cursor: crosshair; border-radius: 6px }
+.s-plot svg { display: block; overflow: visible }
+.s-plot text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums }
+.s-plot .s-end { fill: var(--text); font-size: 12px; font-weight: 700 }
+.s-plot path { fill: none; stroke: var(--side); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.s-plot circle { fill: var(--side); stroke: var(--surface); stroke-width: 2 }
+.s-grid { stroke: var(--line); stroke-width: 1; opacity: .6 }
+.s-cross { stroke: var(--muted); stroke-width: 1 }
+
+.s-cards { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 14px }
+.s-cards th, .s-cards td { padding: 6px 0 6px 10px; text-align: right; font-weight: 400; white-space: nowrap }
+.s-cards th:first-child { text-align: left; padding-left: 0 }
+.s-cards thead th { color: var(--muted); font-size: 12px }
+.s-cards tbody tr { border-top: 1px solid var(--line) }
+.s-cards .s-wide { width: 45%; text-align: left; padding-left: 16px }
+.s-amount { display: grid; grid-template-columns: 2.6em 1fr; align-items: center; gap: 6px }
+.s-amount .s-bar { height: 10px }
+
+.s-versus { width: 100%; max-width: 720px; margin: 0 auto; border-collapse: collapse; table-layout: fixed; font-size: 14px }
+.s-versus th { font-weight: 400; text-align: center; padding: 5px 8px }
+.s-versus thead th { font-weight: 700 }
+.s-versus thead th:first-child { text-align: right }
+.s-versus thead th:last-child { text-align: left }
+.s-versus td { padding: 0 }
+.s-side { display: flex; align-items: center; gap: 8px }
+.s-side.s-you { justify-content: flex-end }
+.s-side i { height: 10px; background: var(--side); flex: 0 1 auto; border-radius: 0 4px 4px 0 }
+.s-side.s-you i { border-radius: 4px 0 0 4px }
+.s-side b { flex: none; min-width: 2.2em }
+.s-side.s-you b { text-align: right }
+
+.s-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 0 0 18px }
+.s-totals dt { color: var(--muted); font-size: 13px }
+.s-totals dd { margin: 0; font-size: 24px; font-weight: 700 }
+.s-totals small { font-size: 12px; font-weight: 400; color: var(--muted) }
+.s-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.s-row { display: grid; grid-template-columns: auto 1fr auto 34px; align-items: center; gap: 2px 14px; width: 100%; padding: 10px 14px; text-align: left; font-weight: 400; background: var(--surface-2) }
+.s-row small { display: block; color: var(--muted); font-size: 12px; font-weight: 400 }
+.s-row em { margin-left: 8px; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-style: normal; color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted) }
+.s-row-icon { font-size: 26px }
+.s-row-damage .s-key { min-width: 84px }
+.s-row-damage .s-key + .s-key { min-width: 98px; margin-left: 8px }
+.s-row-fun { font-size: 18px; text-align: center }
+.s-row-note { grid-column: 2 / -1; color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.s-won { color: var(--heal) }
+.s-empty { text-align: center; padding: 48px 16px }
+.s-empty p:first-child { font-size: 44px; margin: 0 }
+.s-empty h3 { margin: 8px 0 }
+.s-empty .muted { max-width: 380px; margin: 0 auto }
+
+@media (max-width: 700px) {
+  .s-layer { padding: 8px }
+  .s-sheet { max-height: calc(100dvh - 16px) }
+  .s-head, .s-foot { padding: 12px 16px }
+  .s-faces { font-size: 26px; gap: 5px }
+  .s-head { gap: 10px 12px }
+  .s-head:has([data-back]) { flex-wrap: wrap }
+  .s-head [data-back] { order: -2 }
+  .s-head [data-back] ~ .s-close { order: -1 }
+  .s-body { padding: 16px }
+  .s-foot { gap: 8px }
+  .s-dealt { grid-template-columns: 110px 1fr }
+  .s-big { font-size: 40px }
+  .s-rate { flex-basis: 100% }
+  .s-pair, .s-headline { grid-template-columns: minmax(0, 1fr) }
+  .s-actions { width: 100% }
+  .s-actions button { flex: 1 1 auto; padding-inline: 10px; min-height: 44px }
+  .s-actions button:first-child { flex-grow: 2 }
+  .s-cards th, .s-cards td { padding-left: 6px; font-size: 13px }
+  .s-cards .s-wide { width: 34%; padding-left: 10px }
+  .s-row { gap: 4px 10px; padding: 10px 12px; grid-template-columns: auto 1fr 28px }
+  .s-row-damage { grid-column: 2 / -1; grid-row: 2 }
+  .s-row-damage small { display: none }
+}

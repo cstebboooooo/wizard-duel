@@ -1,0 +1,17 @@
+.g-tip-host { display: contents }
+.g-bubble { position: fixed; left: 0; top: 0; z-index: 60; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 12px 14px; border-radius: var(--radius); background: #0f131c; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.4; text-align: left; pointer-events: none }
+.g-bubble p { margin: 0 }
+.g-cost { flex: none; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--mana); color: #0d1a2b; font-weight: 700; font-size: 14px; line-height: 22px; text-align: center }
+.g-desc-head { display: flex; align-items: center; gap: 10px; font-size: 18px; line-height: 1.2 }
+.g-desc-head strong { flex: 1 }
+.g-desc-icon { font-size: 28px; line-height: 1 }
+.g-desc p { margin: 8px 0 10px; color: var(--muted); text-wrap: pretty }
+.g-desc dl { margin: 0; display: grid }
+.g-desc dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 5px 0; border-top: 1px solid var(--line) }
+.g-desc dt { color: var(--muted) }
+.g-desc dt small { display: block; font-size: 12px; opacity: .75 }
+.g-desc dd { margin: 0; font-weight: 700; white-space: nowrap }
+.g-desc.compact { width: 270px }
+.g-desc.compact .g-desc-head { font-size: 16px }
+.g-desc.compact dl { grid-template-columns: 1fr 1fr; column-gap: 16px }
+.g-desc.compact dl > div { gap: 8px; padding: 3px 0; font-size: 12px }

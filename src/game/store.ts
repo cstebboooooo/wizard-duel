@@ -1,0 +1,46 @@
+import { create } from 'zustand'
+import { type Config, DEFAULT_CONFIG, type WizardName } from '../sim/config'
+import { type Cheats, type MatchStats, NO_CHEATS } from '../sim/types'
+
+export type Phase = 'menu' | 'playing' | 'paused' | 'over'
+/** Full-screen layers that can open over any phase. Opening one during play pauses the match */
+export type Panel = 'codex' | 'account' | 'history' | null
+
+export interface MatchResult {
+  id: string
+  /** ISO date */
+  playedAt: string
+  hero: WizardName
+  rival: WizardName
+  outcome: 'win' | 'loss'
+  /** Seconds */
+  duration: number
+  stats: MatchStats
+  /** Played with the default numbers, no cheats, at normal speed. Only these count towards the win/loss record */
+  official: boolean
+  /** The numbers it was played with, kept only when they weren't the defaults */
+  config: Config | null
+  /** Anything else that made it unofficial, in words: cheats, game speed, editing the match by hand */
+  tweaks: string[]
+  /** Was it fun? Filled in afterwards */
+  rating: 1 | -1 | null
+  note: string
+}
+
+interface GameState {
+  phase: Phase
+  panel: Panel
+  devOpen: boolean
+  hero: WizardName | null
+  config: Config
+  cheats: Cheats
+  /** Game speed, 1 is normal */
+  speed: number
+  showHitboxes: boolean
+  lastResult: MatchResult | null
+}
+
+/** App state. Read it anywhere; change phase, config, cheats and speed only through `session` so the running match hears about it */
+export const useGame = create<GameState>(() => ({
+  phase: 'menu', panel: null, devOpen: false, hero: null, config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null,
+}))

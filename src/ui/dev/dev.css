@@ -1,0 +1,122 @@
+/* The panel sits outside #root. Everything inside #root, including full-screen layers, gives way to it */
+:root { --dock: clamp(320px, 25vw, 400px) }
+body:has(.d-panel) #root { width: calc(100% - var(--dock)); transform: translateZ(0) }
+.d-panel { position: fixed; z-index: 30; inset: 0 0 0 auto; width: var(--dock); display: flex; flex-direction: column; background: var(--surface); box-shadow: -1px 0 0 var(--line); font-size: 14px }
+.d-panel > header { flex: none; display: grid; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px 16px; border-bottom: 1px solid var(--line) }
+.d-title { display: flex; align-items: center; gap: 6px }
+.d-title h2 { margin: 0 auto 0 0; font-size: 18px; white-space: nowrap }
+.d-title button { padding: 7px 11px; font-size: 13px }
+.d-fold { display: none }
+.d-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 16px }
+.d-panel input:not([type=range]), .d-panel textarea { min-width: 0; padding: 7px 10px; font-size: 14px }
+.d-changed { display: flex; align-items: center; gap: 14px }
+.d-changed > :first-child { margin-right: auto }
+.d-chip { padding: 4px 11px; border-radius: 999px; background: #ffd45426; color: var(--gold); font-size: 13px }
+.d-chip[aria-pressed=true] { background: var(--gold); color: #2a1f00 }
+.d-chip:disabled { background: var(--surface-2); color: var(--muted); opacity: 1 }
+.d-link { padding: 4px 0; background: none; color: var(--you-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 3px }
+.d-note { margin: 8px 0; color: var(--muted); font-size: 13px }
+.d-note b { color: var(--text) }
+.d-warning { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #4a3a12; font-size: 13px }
+.d-body h3 { margin: 22px 0 0; font-size: 15px }
+.d-body h4 { margin: 18px 0 6px; font-size: 14px }
+.d-tag { padding: 1px 8px; border-radius: 999px; background: #ffd45426; color: var(--gold); font: 600 12px/18px system-ui; white-space: nowrap }
+
+.d-section { border-bottom: 1px solid var(--line) }
+.d-section > h3 { margin: 0 }
+.d-section > h3 button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 0; border-radius: 0; background: none; font-size: 15px; text-align: left }
+.d-section > h3 button::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 3px; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .12s }
+.d-section > h3 button[aria-expanded=true]::before { rotate: 45deg }
+.d-section-body { padding-bottom: 16px }
+
+.d-row { padding: 9px 0 }
+.d-row-top { display: flex; align-items: center; gap: 8px }
+.d-row-top label { margin-right: auto; font-weight: 600 }
+.d-number { width: 64px; text-align: right }
+.d-row .d-number { flex: none }
+.d-panel .d-number.changed { border-color: var(--gold); color: var(--gold) }
+.d-unit { flex: none; width: 66px; color: var(--muted); font-size: 13px }
+.d-row input[type=range] { display: block; width: 100%; height: 26px; margin: 2px 0 0; padding: 0; border: 0; background: none; accent-color: var(--you-soft); cursor: pointer; touch-action: pan-y }
+.d-row.changed input[type=range] { accent-color: var(--gold) }
+.d-row-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 26px; color: var(--muted); font-size: 13px }
+.d-row-foot .d-link { flex: none }
+
+.d-picked { min-height: 112px; padding: 2px 12px; border-radius: var(--radius); background: #141821 }
+.d-table { width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed }
+.d-table caption { caption-side: bottom; padding-top: 6px; color: var(--muted); font-size: 13px; text-align: left }
+.d-table th { padding: 5px 4px 5px 0; font-weight: 600; font-size: 13px; text-align: left; vertical-align: middle }
+.d-table thead th { color: var(--muted); font-size: 11px; line-height: 1.2; letter-spacing: -.3px; vertical-align: bottom }
+.d-table thead th + th { text-align: center }
+.d-creatures thead th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.d-table thead span { display: block; margin-bottom: 2px; font-size: 20px; line-height: 1.2 }
+.d-table tr > :first-child { width: 23% }
+.d-table td { padding: 2px; text-align: center }
+.d-table .d-number { width: 100%; text-align: center }
+.d-panel .d-table .d-number { padding: 6px 2px }
+.d-table .picked .d-number { background: #141821; box-shadow: 0 0 0 1px var(--you-soft) }
+
+.d-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.d-toggle { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--surface-2); font-size: 13px; text-align: left }
+.d-toggle i { flex: none; width: 30px; height: 18px; padding: 2px; border-radius: 9px; background: #59647c }
+.d-toggle i::after { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: translate .12s }
+.d-toggle[aria-checked=true] i { background: var(--gold) }
+.d-toggle[aria-checked=true] i::after { translate: 12px }
+.d-panel b, .d-panel small { display: block }
+.d-note b { display: inline }
+.d-panel small { color: var(--muted); font: 400 12px/1.3 system-ui }
+.d-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; font-size: 13px }
+.d-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid; border-radius: 50% }
+.d-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 }
+.d-segments { display: flex; border-radius: var(--radius); background: var(--surface-2) }
+.d-segments button { padding: 8px 11px; background: none; font-size: 13px }
+.d-segments button[aria-pressed=true] { background: var(--you) }
+.d-buttons { display: flex; flex-wrap: wrap; gap: 6px }
+.d-buttons button { flex: 1 1 auto; padding: 9px 12px; font-size: 13px }
+
+.d-spawn, .d-presets { margin: 0 0 10px; padding: 0; list-style: none }
+.d-spawn li, .d-presets li { display: flex; align-items: center; gap: 6px; padding: 3px 0 }
+.d-spawn span, .d-presets span { margin-right: auto; min-width: 0; overflow-wrap: anywhere }
+.d-spawn button { padding: 6px 12px; font-size: 13px }
+.d-spawn .d-foe { background: #b93345 }
+.d-presets li { gap: 12px; padding: 5px 0 }
+.d-presets button { flex: none; font-size: 13px }
+.d-presets button.quiet { min-width: 66px; padding: 7px 10px }
+.d-save { display: flex; gap: 6px; margin-bottom: 8px }
+.d-save :is(input, textarea) { flex: 1; resize: none }
+.d-message { margin: 0; color: var(--gold); font-size: 13px }
+
+.d-progress { display: flex; align-items: center; gap: 10px }
+.d-progress progress { flex: 1; height: 8px; accent-color: var(--you-soft) }
+.d-results td { padding: 5px 2px }
+.d-results tbody tr { border-top: 1px solid var(--line) }
+.d-results .d-table tr > :first-child { width: 36% }
+
+.d-notice { position: fixed; z-index: 25; top: calc(12px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: min(560px, calc(100% - 24px)); padding: 14px 16px; border-radius: var(--radius); background: #4a3a12; box-shadow: var(--shadow), inset 0 0 0 1px #ffd45466; font-size: 15px }
+.d-notice p { margin: 0 0 12px }
+.d-notice b { display: block; font-size: 17px }
+.d-notice .d-buttons button { flex: 0 1 auto }
+.d-notice button:not(.quiet) { background: var(--gold); color: #2a1f00 }
+/* It says the same as the menu's own notice, and more */
+body:has(.d-notice) .m-tuned { display: none }
+
+/* Phones: a sheet under the match, which folds down to its title to play */
+@media (max-width: 699px) and (orientation: portrait) {
+  :root { --dock: 50dvh }
+  :root:has(.d-panel.folded) { --dock: calc(54px + env(safe-area-inset-bottom)) }
+  body:has(.d-panel) #root { width: 100%; height: calc(100% - var(--dock)) }
+  body:has(.d-panel) #root :is(.g-game, .m-menu) { height: 100% }
+  .d-panel { inset: auto 0 0; width: 100%; height: var(--dock); border-radius: 16px 16px 0 0; box-shadow: 0 -1px 0 var(--line), var(--shadow) }
+  .d-panel > header { padding-top: 9px }
+  .d-fold { display: block }
+  .d-panel.folded :is(.d-body, header > :not(.d-title)) { display: none }
+  /* iOS zooms the page into any field with smaller text */
+  .d-panel :is(input:not([type=range]), textarea) { font-size: 16px }
+  .d-segments button { padding: 10px 12px }
+}
+
+/* Phones on their side: too little width to share, so it covers the rival's half of the controls instead */
+@media (min-width: 700px) and (max-height: 520px) {
+  :root { --dock: 290px }
+  body:has(.d-panel) #root:has(.g-game):not(:has(.layer)) { width: 100% }
+  .d-panel > header { gap: 6px; padding-block: 8px 6px }
+}

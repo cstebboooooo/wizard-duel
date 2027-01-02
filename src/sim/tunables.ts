@@ -1,0 +1,157 @@
+// Every number in Config as data, so dev mode can show it, search it, limit it and share it.
+// Creatures are addressed by name (wizards.Shark.cards.Fish.dmg), so saved versions survive the cards being reordered
+import { type CardDef, type Config, DEFAULT_CONFIG, type GatherDef, type SpellDef, WIZARDS, type WizardName } from './config'
+
+interface Spec {
+  label: string
+  /** What the number means in play */
+  hint: string
+  unit?: string
+  min: number
+  max: number
+  /** min is always a whole number of steps, so a slider can land on every value */
+  step: number
+  /** Read only when a match is set up */
+  nextMatch?: boolean
+}
+export interface Tunable extends Spec { path: string; group: string; /** Creature or spell it belongs to */ of?: string; default: number }
+/** Path to value, holding only what differs from the defaults */
+export type Changes = Record<string, number>
+
+const t = (label: string, hint: string, unit: string, min: number, max: number, step: number): Spec => ({ label, hint, unit, min, max, step })
+
+export const GROUPS = ['Wizards', 'Mana', 'Shield', 'Shockwave', 'Casting', 'Fights', 'Computer player'] as const
+
+// Lower limits keep the rules working: a wind-up of 0 would never land, a shard that swims at 0 would never leave
+const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
+  Wizards: {
+    wizardHp: { ...t('Wizard health', 'How much damage a wizard can take', 'health', 1, 100, 1), nextMatch: true },
+    'walk.you': t('Your walking speed', 'The arena is 360 wide', 'per second', 20, 400, 1),
+    'walk.foe': t("Rival's walking speed", 'How fast the computer wizard moves', 'per second', 20, 400, 1),
+    pickup: t('Pick-up distance', 'How close a wizard must be to take a shard', 'distance', 10, 150, 1),
+  },
+  Mana: {
+    trickle: t('Free mana every', 'Lower is faster. Both wizards get this', 'seconds', 0.5, 60, 0.5),
+    manaCap: t('Most mana you can hold', 'Anything that costs more than this can never be cast', 'mana', 1, 30, 1),
+    'startMana.you': { ...t('Your starting mana', 'What you open the match with', 'mana', 0, 30, 1), nextMatch: true },
+    'startMana.foe': { ...t("Rival's starting mana", 'What the computer opens the match with', 'mana', 0, 30, 1), nextMatch: true },
+  },
+  Shield: {
+    'shield.time': t('Shield lasts', 'How long it blocks all damage to the wizard', 'seconds', 0.5, 15, 0.5),
+    'shield.cooldown': t('Shield cooldown', 'Time before it can be used again', 'seconds', 0.5, 60, 0.5),
+  },
+  Shockwave: {
+    'blast.dmg': t('Shockwave damage', 'To every enemy creature in range', 'health', 0, 20, 0.5),
+    'blast.radius': t('Shockwave radius', 'How far from the wizard it reaches', 'distance', 20, 300, 5),
+    'blast.cooldown': t('Shockwave cooldown', 'Time before it can be used again', 'seconds', 2, 60, 0.5),
+    'blast.windup': t('Shockwave charge', 'Delay between pressing the button and the blast', 'seconds', 0.1, 2, 0.1),
+    'blast.push': t('Shockwave throw', 'How far it throws whatever survives', 'distance', 0, 500, 10),
+  },
+  Casting: {
+    'cast.summon': t('Base summoning time', 'Every creature takes at least this long to appear', 'seconds', 0.1, 5, 0.1),
+    'cast.perMana': t('Extra time per mana', 'Makes expensive creatures slower to summon', 'seconds', 0, 2, 0.05),
+    'cast.spell': t('Spell casting time', 'How long a spell takes to go off', 'seconds', 0.1, 5, 0.1),
+  },
+  Fights: {
+    attackGap: t('Time between attacks', "Divided by each creature's attack speed. Raise it to slow every fight down", 'seconds', 1, 40, 0.5),
+    sight: t('Creature sight', 'How close an enemy creature must be to draw one away from the wizard', 'distance', 0, 500, 5),
+    reach: t('Strike reach', 'A target that gets further away than this has dodged the blow', 'distance', 0, 100, 1),
+    'windup.base': t('Base wind-up', 'How long any creature rears back before its blow lands. Your window to dodge', 'seconds', 0.05, 2, 0.05),
+    'windup.perSize': t('Extra wind-up by size', 'Seconds added per point of size, so big creatures are easier to dodge', 'seconds', 0, 0.1, 0.001),
+    'push.base': t('Base throw', 'How far a small creature throws what it hits', 'distance', 0, 300, 5),
+    'push.perSize': t('Extra throw by size', 'Distance added per point of size above 13', 'distance', 0, 40, 1),
+    'hitstop.light': t('Pause on a light hit', 'The whole fight holds still this long', 'seconds', 0, 0.5, 0.01),
+    'hitstop.heavy': t('Pause on a heavy hit', 'The whole fight holds still this long', 'seconds', 0, 0.5, 0.01),
+    heavy: t('Counts as heavy from', 'Creatures this size or bigger look and land like a threat', 'size', 8, 60, 1),
+  },
+  'Computer player': {
+    aiThink: t('Time between decisions', 'Lower makes the computer react faster', 'seconds', 0.05, 5, 0.05),
+  },
+}
+
+// Creatures can't be free: with quick casting they'd pile up by the hundred and the game would crawl
+export const CARD_SPECS: Record<Exclude<keyof CardDef, 'name' | 'icon'>, Spec> = {
+  cost: t('Cost', 'Mana to summon one', 'mana', 1, 20, 1),
+  hp: t('Health', 'Damage it can take', 'health', 1, 40, 1),
+  armor: t('Armor', 'Each point blocks one whole hit, however hard', 'hits', 0, 10, 1),
+  dmg: t('Damage', 'Health taken by each blow', 'health', 0, 30, 0.5),
+  speed: t('Attack speed', 'Higher attacks more often', '', 0.5, 20, 0.5),
+  walk: t('Walking speed', 'The arena is 540 long', 'per second', 4, 150, 1),
+  size: t('Size', 'Bigger is easier to hit, winds up slower and throws further', 'radius', 8, 48, 1),
+  arms: t('Targets per attack', 'How many enemies one blow can hit', 'enemies', 1, 12, 1),
+}
+
+type NumbersOf<T> = Exclude<{ [K in keyof T]: T[K] extends number ? K : never }[keyof T], undefined>
+const SPELL_SPECS: Record<NumbersOf<SpellDef>, Spec> = {
+  cost: t('Cost', 'Mana to cast it', 'mana', 0, 20, 1),
+  cooldown: t('Cooldown', 'Time before it can be cast again', 'seconds', 0.5, 60, 0.5),
+  time: t('Lasts', 'How long creatures keep the effect', 'seconds', 0.5, 60, 0.5),
+}
+
+const GATHER_SPECS: { [S in GatherDef['style']]: Record<NumbersOf<Extract<GatherDef, { style: S }>>, Spec> } = {
+  fossil: {
+    every: t('New fossil every', 'Lower means more mana', 'seconds', 1, 60, 0.5),
+    max: t('Most fossils at once', 'No more appear until one is taken or trampled', 'fossils', 1, 12, 1),
+    grow: t('Fossil grows every', 'Time to gain 1 more mana', 'seconds', 0.5, 60, 0.5),
+    top: t('Fossil is worth up to', 'Fully grown', 'mana', 1, 10, 1),
+  },
+  school: {
+    every: t('New school every', 'Lower means more mana', 'seconds', 2, 60, 0.5),
+    size: t('Shards in a school', 'Worth 1 mana each', 'shards', 1, 12, 1),
+    swim: t('School swimming speed', 'Faster schools are harder to catch', 'per second', 10, 300, 5),
+  },
+}
+
+// ---- Paths ----
+/** A step through a list goes by name, not position */
+const childKey = (o: any, k: string): string | number => (Array.isArray(o) ? o.findIndex((c) => c.name === k) : k)
+
+export const getValue = (c: Config, path: string): number => path.split('.').reduce<any>((o, k) => o[childKey(o, k)], c)
+
+function put(o: any, [k, ...rest]: string[], v: number): any {
+  const key = childKey(o, k), copy = Array.isArray(o) ? [...o] : { ...o }
+  copy[key] = rest.length ? put(o[key], rest, v) : v
+  return copy
+}
+
+const entries = (specs: Record<string, Spec>, base: string, group: string, of?: string): Tunable[] =>
+  Object.entries(specs).map(([k, s]) => ({ ...s, path: base + k, group, of, default: getValue(DEFAULT_CONFIG, base + k) }))
+
+const wizardTunables = (w: WizardName): Tunable[] => {
+  const { gather, spell, cards } = DEFAULT_CONFIG.wizards[w], base = `wizards.${w}.`
+  return [
+    ...entries(GATHER_SPECS[gather.style], base + 'gather.', w),
+    ...entries(SPELL_SPECS, base + 'spell.', w, spell.name),
+    ...cards.flatMap((c) => entries(CARD_SPECS, `${base}cards.${c.name}.`, w, c.name)),
+  ]
+}
+
+export const TUNABLES: Tunable[] = [...GROUPS.flatMap((g) => entries(GLOBALS[g], '', g)), ...WIZARDS.flatMap(wizardTunables)]
+const BY_PATH = new Map(TUNABLES.map((x) => [x.path, x]))
+export const tunable = (path: string) => BY_PATH.get(path)
+export const inGroup = (group: string) => TUNABLES.filter((x) => x.group === group)
+export const fullLabel = (x: Tunable) => (x.of ? `${x.of}: ${x.label.toLowerCase()}` : x.label)
+
+// ---- Changing numbers ----
+/** The nearest allowed value */
+export const fit = ({ min, max, step }: Tunable, v: number) => Math.max(min, Math.min(max, +(Math.round(v / step) * step).toFixed(4)))
+
+/** A new config with one number changed. Ignores anything that isn't a number, and keeps the rest in range */
+export function setValue(c: Config, path: string, v: number): Config {
+  const x = BY_PATH.get(path)
+  return x && Number.isFinite(v) ? put(c, path.split('.'), fit(x, v)) : c
+}
+
+export const changesIn = (c: Config): Changes =>
+  Object.fromEntries(TUNABLES.flatMap((x) => { const v = getValue(c, x.path); return v === x.default ? [] : [[x.path, v]] }))
+
+export const withChanges = (changes: Changes): Config => Object.entries(changes).reduce((c, [path, v]) => setValue(c, path, v), DEFAULT_CONFIG)
+
+/** Settings that are allowed but leave someone stuck */
+export function warnings(c: Config): string[] {
+  return WIZARDS.flatMap((w) => {
+    const { cards, spell } = c.wizards[w]
+    return [...cards, spell].filter((x) => x.cost > c.manaCap)
+      .map((x) => `${x.name} costs ${x.cost} but wizards can only hold ${c.manaCap} mana, so it can never be cast. A computer ${w} that wants one will wait forever.`)
+  })
+}

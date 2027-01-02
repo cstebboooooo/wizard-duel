@@ -1,0 +1,34 @@
+.a-layer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit }
+.a-layer::backdrop { background: none }
+.a-sheet { width: min(100%, 460px); user-select: text; -webkit-user-select: text }
+.a-sheet p { margin: 0 }
+.a-sheet h3 { margin: 0 0 4px; font-size: 17px }
+.a-sheet form label { display: block; margin-bottom: 6px; font-weight: 600 }
+.a-sheet input { flex: 1 1 180px; min-width: 0; min-height: 44px; font-size: 16px }
+.a-sheet button { min-height: 44px }
+.a-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px }
+.a-head h2 { margin: 0; outline: none }
+.a-sheet .a-lead { margin-bottom: 16px }
+.a-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.a-who { justify-content: space-between }
+.a-who > div { min-width: 0; flex: 1 }
+.a-name { font-size: 20px; font-weight: 700; overflow-wrap: anywhere }
+.a-email { overflow-wrap: anywhere }
+.a-wide { width: 100%; margin-top: 8px }
+.a-problem { color: var(--foe-soft) }
+.a-problem:not(:empty) { margin-top: 10px }
+.a-box { margin-top: 16px; padding: 16px; border-radius: var(--radius); background: var(--surface-2) }
+.a-box p { margin-bottom: 12px }
+.a-sync { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted) }
+.a-sync[data-status=error] { color: var(--foe-soft) }
+.a-sync button { flex: none }
+.a-record { margin-top: 20px }
+.a-record table { width: 100%; border-collapse: collapse }
+.a-record th, .a-record td { padding: 9px 0; text-align: right; font-weight: 400 }
+.a-record th:first-child { text-align: left }
+.a-record thead th { color: var(--muted); font-size: 14px }
+.a-record tbody tr, .a-record tfoot tr { border-top: 1px solid var(--line) }
+.a-record tfoot th, .a-record tfoot td { font-size: 18px; font-weight: 700 }
+.a-sheet .a-note { margin-top: 8px; font-size: 14px }
+.a-out { width: 100%; margin-top: 20px }
+@media (max-width: 480px) { .a-sheet form .a-row button { flex: 1 } }

@@ -1,0 +1,165 @@
+// Draws a match onto a canvas, in arena units (360 x 540). Reads the match, never changes it.
+import { type Config, windupTime } from '../sim/config'
+import { ARENA, clamp, defOf, dist, num, wizardOf } from '../sim/engine'
+import type { Match, Point, Shard, Unit, Wizard } from '../sim/types'
+
+export interface View {
+  /** Canvas pixels per arena unit */
+  scale: number
+  /** Milliseconds, for idle animation */
+  time: number
+  hitboxes?: boolean
+  /** Off when health and mana are shown outside the canvas */
+  numbers?: boolean
+  /** Ringed, because the pointer is on it */
+  hover?: Thing | null
+}
+
+export type Thing = Unit | Wizard | Shard
+
+const RANGE = ARENA.w
+
+// Where a creature is drawn: leaning back, lunging in, or tumbling through the air
+export function pose(u: Unit, cfg: Config, time: number) {
+  if (u.fly) {
+    const { t, time: total, far } = u.fly, k = Math.min(1, t / total), up = Math.sin(k * Math.PI)
+    return { x: u.x, y: u.y - up * far * 0.25, turn: far > 100 ? k * Math.PI * 2 * u.side : up * far * 0.005 * u.side, size: 1 + up * far * 0.001 }
+  }
+  const t = u.target, windup = windupTime(cfg, u.r), since = u.wait - windup - u.cd // time since its last blow landed
+  let lean = 0, size = 1, jitter = 0
+  if (u.swing > 0) {
+    const k = 1 - u.swing / windup
+    if (k < 0.85) { const e = 1 - (1 - k / 0.85) ** 2; lean = -e * u.r * 0.7; size = 1 + e * 0.18; jitter = e * 1.5 * Math.sin(time / 16) }
+    else { const e = (k - 0.85) / 0.15; lean = u.r * (-0.7 + 1.3 * e * e); size = 1.18 }
+  } else if (since >= 0 && since < 0.35) { const e = 1 - since / 0.35; lean = u.r * 0.6 * e; size = 1 + 0.18 * e }
+  const d = t ? dist(u, t) || 1 : 1
+  return { x: u.x + (t ? ((t.x - u.x) / d) * lean : 0) + jitter, y: u.y + (t ? ((t.y - u.y) / d) * lean : 0), turn: 0, size }
+}
+
+/** Where something is drawn and how big, for ringing it and for finding it under the pointer */
+export function outline(o: Thing, cfg: Config, time: number) {
+  if ('max' in o) { const P = pose(o, cfg, time); return { x: P.x, y: P.y, r: o.r * P.size } }
+  return { x: o.x, y: o.y, r: 'maxHp' in o ? (o.shield > 0 ? 33 : o.r) : o.vx ? 13 : 8 + o.value * 3 }
+}
+
+export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitboxes, numbers = true, hover }: View) {
+  const { fx, you, foe, cfg } = m, sides = [you, foe]
+
+  function text(s: string | number, a: number, b: number, size = 14, col = '#fff') {
+    x.fillStyle = col
+    x.font = `700 ${size}px system-ui`
+    x.textAlign = 'center'
+    x.textBaseline = 'middle'
+    x.fillText(String(s), a, b)
+  }
+  function disc(o: Point, r: number, col: string) { x.fillStyle = col; x.beginPath(); x.arc(o.x, o.y, r, 0, 7); x.fill() }
+  function circle(o: Point, r: number, col: string, w: number) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(o.x, o.y, r, 0, 7); x.stroke() }
+
+  function gem(s: Shard) {
+    const swims = s.vx, r = (swims ? 8 : 6 + s.value * 3) + Math.sin(time / 300 + s.x * (swims ? 0 : 1))
+    const col = swims ? '#58e0ff' : s.value > 2 ? '#ffab5c' : '#d9a679'
+    if (swims) {
+      x.strokeStyle = '#58e0ff50'; x.lineWidth = 5; x.lineCap = 'round'
+      x.beginPath(); x.moveTo(s.x, s.y); x.lineTo(s.x - Math.sign(swims) * 20, s.y - Math.cos(s.age * 3) * 5); x.stroke()
+    }
+    disc(s, r + 6, col + '30')
+    x.beginPath(); x.moveTo(s.x, s.y - r * 1.3); x.lineTo(s.x + r * 0.9, s.y); x.lineTo(s.x, s.y + r * 1.3); x.lineTo(s.x - r * 0.9, s.y); x.closePath()
+    x.fillStyle = col; x.fill(); x.strokeStyle = '#fff8'; x.lineWidth = 1.5; x.stroke()
+    if (!swims) text(s.value, s.x, s.y + 1, 7 + s.value * 2, '#3b2110')
+  }
+
+  // Health pips sit behind a creature, away from whoever it is fighting, with yellow armor pips on the end.
+  // Just-lost health flashes white before it goes
+  function pips(u: Unit) {
+    const n = u.max + u.plates, row = n > 7 ? Math.ceil(n / 2) : Math.ceil(n), rows = Math.ceil(n / row), w = 6.6, P = pose(u, cfg, time)
+    const back = P.y + u.side * (u.r * P.size + 7), col = u.hp / u.max > 0.4 ? '#6ee787' : '#ff5b4f', top = u.side === 1 ? back : back - (rows - 1) * w
+    x.fillStyle = '#0b0f18c0'; x.beginPath(); x.roundRect(P.x - (row * w) / 2 - 2, top - w / 2 - 1, row * w + 4, rows * w + 2, 6); x.fill()
+    for (let i = 0; i < n; i++) {
+      const line = Math.floor(i / row), count = Math.min(row, n - line * row), o = { x: P.x + ((i % row) - (count - 1) / 2) * w, y: top + line * w }
+      disc(o, 2.5, '#3a4257')
+      const layers: [number, string][] = i >= u.max ? [[u.armor + u.max, '#ffd60a']] : [[u.ghost, '#fff'], [u.hp, col]]
+      for (const [v, c] of layers) {
+        const part = clamp(v - i, 0, 1)
+        if (part <= 0) continue
+        x.fillStyle = c; x.beginPath(); x.arc(o.x, o.y, 2.5, Math.PI * (1.5 - part), Math.PI * (1.5 + part)); x.fill()
+      }
+    }
+  }
+
+  function magic(p: Wizard) {
+    const c = p.casting!, k = c.t / c.time, o = c.at ?? p
+    disc(o, c.r + 8, c.col + '28'); circle(o, c.r + 8, c.col + '50', 3)
+    x.strokeStyle = c.col; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.arc(o.x, o.y, c.r + 8, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); x.stroke()
+    for (let i = 0; i < 6; i++) {
+      const a = time / 500 + (i * Math.PI) / 3, d = (c.r + 22) * (1 - ((k * 3 + i / 6) % 1))
+      disc({ x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d }, 2.5, c.col)
+    }
+    if (c.at) { x.globalAlpha = 0.25 + k * 0.6; text(c.icon, o.x, o.y + 1, c.r * 1.35 * (0.4 + 0.6 * k)); x.globalAlpha = 1 }
+  }
+
+  function burst(e: Match['fx']['bursts'][number]) {
+    const k = 1 - e.t / e.time
+    x.globalAlpha = 1 - k
+    if (e.dead) { x.save(); x.translate(e.x, e.y - k * 20); x.rotate(k * 2); text(e.icon!, 0, 0, e.r * 1.35 * (1 + k * 0.5)); x.restore() }
+    x.strokeStyle = e.dead ? '#ffd454' : '#fff'; x.lineWidth = e.r > 40 ? 5 : 3; x.lineCap = 'round'; x.beginPath()
+    for (let i = 0; i < 9; i++) {
+      const a = (i * Math.PI * 2) / 9 + 0.3, d = e.r * (0.35 + k), far = d + e.r * 0.4 * (1 - k)
+      x.moveTo(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d); x.lineTo(e.x + Math.cos(a) * far, e.y + Math.sin(a) * far)
+    }
+    x.stroke(); x.globalAlpha = 1
+  }
+
+  function creature(u: Unit) {
+    const mine = u.side === 1, heavy = u.r >= cfg.heavy, P = pose(u, cfg, time), R = u.r * P.size, a = P.x
+    let b = P.y
+    if (heavy) { // a pulsing glow and a heavy, rocking walk
+      disc({ x: a, y: b }, R + 14 + Math.sin(time / 220) * 3, mine ? '#4f7cff30' : '#ff203840')
+      if (u.swing <= 0 && !u.fly) b -= Math.abs(Math.sin(time / 380)) * 3
+    }
+    const o = { x: a, y: b }
+    if (u.fast > 0 || u.tough > 0) disc(o, R + 3, defOf(m, wizardOf(m, u.side)).spell.col)
+    disc(o, R, u.hitT > 0 ? '#fff' : mine ? (heavy ? '#1d3794' : '#4f7cffcc') : heavy ? '#7d1024' : '#e0485acc')
+    if (heavy) circle(o, R - 1, mine ? '#9db8ff' : '#ff6b7d', 2)
+    x.save(); x.translate(a, b + 1); x.rotate(P.turn + (heavy ? Math.sin(time / 380) * 0.07 : 0)); text(u.icon, 0, 0, R * 1.35); x.restore()
+  }
+
+  x.setTransform(scale, 0, 0, scale, 0, 0)
+  x.fillStyle = '#263048'; x.fillRect(0, 0, RANGE, 270); x.fillStyle = '#2b4034'; x.fillRect(0, 270, RANGE, 270)
+  if (fx.flash) { x.globalAlpha = fx.flash.t * 0.35; x.fillStyle = fx.flash.col; x.fillRect(0, 0, RANGE, ARENA.h); x.globalAlpha = 1 }
+  if (fx.shake > 0 && !m.winner) x.translate(Math.sin(time / 18) * fx.shake * 9, Math.cos(time / 23) * fx.shake * 9)
+  m.shards.forEach(gem)
+  for (const u of m.units)
+    if (u.arms > 1 && u.swing <= 0 && !u.fly && u.cd > u.wait - windupTime(cfg, u.r) - 0.35)
+      for (const o of u.grab) {
+        x.strokeStyle = '#ff8fc7'; x.lineWidth = 5; x.lineCap = 'round'
+        x.beginPath(); x.moveTo(u.x, u.y); x.quadraticCurveTo((u.x + o.x) / 2 + 12, (u.y + o.y) / 2 - 12, o.x, o.y); x.stroke()
+      }
+  for (const p of sides) if (p.casting) magic(p)
+  // Heavy creatures go underneath, so small ones stay visible in a crowd
+  for (const u of [...m.units].sort((a, b) => b.r - a.r)) creature(u)
+  fx.bursts.forEach(burst)
+  for (const p of fx.puffs) { x.globalAlpha = Math.min(1, p.t / 0.4); text(p.icon ?? '💨', p.x, p.y, p.size ?? 26); x.globalAlpha = 1 }
+  for (const r of fx.rings) { x.globalAlpha = Math.min(1, r.t / 0.4); circle(r, cfg.blast.radius * (1 - (r.t / 0.6) * 0.7), r.side === 1 ? '#9db8ff' : '#ff9aa6', 7); x.globalAlpha = 1 }
+  for (const p of sides) {
+    if (p.blastIn > 0) circle(p, 22 + Math.max(0, (cfg.blast.radius - 22) * p.blastIn / cfg.blast.windup), '#ffffffb0', 3)
+    disc(p, 22, p.hurtT > 0 ? '#fff' : p.side === 1 ? '#4f7cff' : '#e0485a'); text(defOf(m, p).icon, p.x, p.y + 1, 28)
+    if (p.shield > 0) { disc(p, 32, '#b9a5ff40'); circle(p, 32, '#d9ceff', 3) }
+  }
+  m.units.forEach(pips)
+  for (const l of fx.losses) { x.globalAlpha = Math.min(1, l.t * 2); text(l.text, l.x, l.y - (1.2 - l.t) * 18, 20, l.col ?? '#ffd454'); x.globalAlpha = 1 }
+  if (hover) { const o = outline(hover, cfg, time); circle(o, o.r + 5, '#ffd454', 2.5) }
+  if (hitboxes) {
+    for (const u of m.units) { circle(u, u.r, '#0f0', 1); circle(u, u.r + cfg.reach, '#ff0', 0.7); circle(u, cfg.sight, '#ffffff30', 0.7) }
+    for (const p of sides) { circle(p, p.r, '#0f0', 1); circle(p, cfg.pickup, '#0ff', 0.7); circle(p, cfg.blast.radius, '#f0f8', 0.7) }
+  }
+  x.setTransform(scale, 0, 0, scale, 0, 0)
+
+  if (numbers) {
+    text('♥ ' + num(Math.max(0, foe.hp)), 180, 20, 18, '#ff8d99')
+    text('♥ ' + num(Math.max(0, you.hp)), 38, 523, 18)
+    text(Math.floor(you.mana), 88, 523, 18, '#5fd0ff')
+    for (let i = 0; i < cfg.manaCap; i++) { const w = 245 / cfg.manaCap; x.fillStyle = i < Math.floor(you.mana) ? '#5fd0ff' : '#ffffff30'; x.fillRect(106 + i * w, 516, w - 3.5, 14) }
+  }
+  if (m.clock < 5 && !fx.flash && !m.winner) text(defOf(m, you).gather.hint, 180, 285, 15, '#e3c2ff')
+  if (fx.flash) text(fx.flash.text, 180, 255, 28, fx.flash.col)
+}
