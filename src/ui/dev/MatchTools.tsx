@@ -10,7 +10,7 @@ const CHEATS: [keyof Cheats, string, string][] = [
   ['invincible', 'Invincible', 'You take no damage'],
   ['idleFoe', 'Idle rival', 'The computer does nothing'],
 ]
-const SPEEDS = [0.25, 0.5, 1, 2, 4]
+const SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2, 4]
 
 function Toggle({ label, hint, on, flip }: { label: string; hint: string; on: boolean; flip: () => void }) {
   return (

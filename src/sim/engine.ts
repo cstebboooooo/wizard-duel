@@ -23,7 +23,7 @@ const emptyStats = (): SideStats => ({
 function wizard(cfg: Config, kind: WizardName, side: Side, mana: number, auto: boolean): Wizard {
   return {
     kind, side, auto, r: 22, x: 180, y: side === 1 ? 440 : 100, hp: cfg.wizardHp, maxHp: cfg.wizardHp, mana,
-    shield: 0, casting: null, next: null, blastIn: 0, hurtT: 0, cd: { shield: 0, blast: 0, spells: cfg.wizards[kind].spells.map(() => 0) }, shardIn: 2,
+    shield: 0, casting: null, queue: [], blastIn: 0, hurtT: 0, cd: { shield: 0, blast: 0, spells: cfg.wizards[kind].spells.map(() => 0) }, shardIn: 2,
     ai: { think: 0, want: null },
   }
 }
@@ -36,7 +36,7 @@ export function createMatch(cfg: Config, hero: WizardName, { rng = Math.random, 
     you: wizard(cfg, hero, 1, cfg.startMana.you, autoYou),
     foe: wizard(cfg, rival, -1, cfg.startMana.foe, true),
     units: [], shards: [], rollers: [], winner: null, clock: 0, freeze: 0,
-    fx: { puffs: [], rings: [], bursts: [], losses: [], flash: null, shake: 0 },
+    fx: { puffs: [], rings: [], bursts: [], losses: [], casts: [], flash: null, shake: 0 },
     stats: { you: emptyStats(), foe: emptyStats(), timeline: [] },
     nextId: 1,
   }
@@ -81,6 +81,14 @@ export function pointless(m: Match, p: Wizard, s: SpellDef): string {
   return ''
 }
 
+/** The creatures a spell would land on if it went off now */
+export function reached(m: Match, p: Wizard, s: SpellDef): Unit[] {
+  const mine = army(m, p), theirs = army(m, other(m, p))
+  if (s.effect === 'grow') return mine.length ? [mine.reduce((a, b) => (b.max > a.max ? b : a))] : []
+  if (s.effect === 'meteor') return theirs.length ? [theirs.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a))] : []
+  return HELPS.has(s.effect) ? mine : HARMS.has(s.effect) ? theirs : []
+}
+
 export function cast(m: Match, p: Wizard, index: number): boolean {
   const s = defOf(m, p).spells[index]
   if (!s || m.winner || p.casting || p.mana < s.cost || p.cd.spells[index] > 0 || pointless(m, p, s)) return false
@@ -118,6 +126,7 @@ function finishCast(m: Match, p: Wizard, c: NonNullable<Wizard['casting']>) {
   p.cd.spells[i] = s.cooldown
   stats.spells++
   m.fx.flash = { text: s.icon + ' ' + s.name + '!', col: s.col, t: 1 }
+  m.fx.casts.push({ side: p.side, spell: s, from: { x: p.x, y: p.y }, to: reached(m, p, s), t: 0.5 })
   work(m, p, s)
 }
 
@@ -136,7 +145,7 @@ function work(m: Match, p: Wizard, s: SpellDef) {
       for (const u of mine) { u.armor += s.plates; u.plates = Math.max(u.plates, u.armor) }
       return
     case 'grow': {
-      const u = mine.reduce((a, b) => (b.max > a.max ? b : a))
+      const [u] = reached(m, p, s)
       u.max += s.hp
       u.hp += s.hp
       u.dmg += s.dmg
@@ -158,7 +167,7 @@ function work(m: Match, p: Wizard, s: SpellDef) {
       })
       return on(theirs, s.time)
     case 'meteor': {
-      const near = theirs.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a)), at = { x: near.x, y: near.y }
+      const [near] = reached(m, p, s), at = { x: near.x, y: near.y }
       m.fx.bursts.push({ ...at, t: 0.9, time: 0.9, r: s.radius, icon: s.icon })
       m.fx.shake = 0.8
       for (const u of m.units) if (u.side !== p.side && u.hp > 0 && dist(u, at) - u.r <= s.radius && hurt(m, u, s.dmg, s.name)) knock(m, u, at, 150)
@@ -182,11 +191,34 @@ function work(m: Match, p: Wizard, s: SpellDef) {
   }
 }
 
-/** A player's button. A tap during a cast lines up what comes next, and a second tap takes it back */
-export function order(m: Match, p: Wizard, what: Order) {
-  if (p.casting) {
-    if (!m.winner) p.next = p.next === what ? null : what
-  } else use(m, p, what)
+/** How many orders can wait in line */
+export const QUEUE = 5
+const idle = (p: Wizard) => !p.casting && !p.queue.length
+
+/** Why a player can't ask for something right now, in a few words, or '' if they can. Being short of mana is fine: it waits */
+export function refusal(m: Match, p: Wizard, what: Order): string {
+  const i = spellIndex(what), cost = costOf(m, p, what)
+  if (cost > m.cfg.manaCap) return 'Costs more than you can hold'
+  if (i >= 0) {
+    if (p.casting?.what === what || p.queue.includes(what)) return 'Already lined up'
+    if (p.cd.spells[i] > 0) return `Ready in ${Math.ceil(p.cd.spells[i])}s`
+    if (idle(p) && p.mana >= cost) return pointless(m, p, defOf(m, p).spells[i])
+  }
+  return p.queue.length >= QUEUE ? 'The line is full' : ''
+}
+
+/** A player's button. Starts it at once if possible, or else puts it in line. Returns why not, or '' */
+export function order(m: Match, p: Wizard, what: Order): string {
+  if (m.winner) return ''
+  const why = refusal(m, p, what)
+  if (!why && !(idle(p) && use(m, p, what))) p.queue.push(what)
+  return why
+}
+
+/** Starts the next thing in line once there's mana for it. A spell with nothing to work on by then is dropped */
+function serve(m: Match, p: Wizard) {
+  if (p.casting || !p.queue.length || p.mana < costOf(m, p, p.queue[0])) return
+  use(m, p, p.queue.shift()!)
 }
 
 export function shield(m: Match, p: Wizard): boolean {
@@ -242,6 +274,7 @@ function hurt(m: Match, o: Unit | Wizard, dmg: number, by: string): boolean {
     } else grudge(m, o)
     o.ghostT = 0.7
     o.hitT = 0.25
+    if (dealt > 0) m.fx.losses.push({ x: o.x + o.r * 0.8, y: o.y - o.r * 0.6, t: 0.8, text: '-' + (+loss.toFixed(1)), size: 13 + Math.min(9, loss * 1.5), col: o.side === 1 ? '#ffb3bb' : '#fff' })
   } else {
     o.hurtT = 0.4
     m.fx.losses.push({ x: o.x, y: o.y - 30 * o.side, t: 1.2, text: '-' + num(loss) })
@@ -418,6 +451,7 @@ function effects(m: Match, dt: number) {
   fx.rings = live(fx.rings)
   fx.bursts = live(fx.bursts)
   fx.losses = live(fx.losses)
+  fx.casts = live(fx.casts)
   fx.shake = Math.max(0, fx.shake - dt)
   if (fx.flash && (fx.flash.t -= dt) <= 0) fx.flash = null
   for (const p of [m.you, m.foe]) p.hurtT -= dt
@@ -450,11 +484,11 @@ export function step(m: Match, dt: number, move: Point = STILL) {
     statsOf(m, p.side).manaTrickled += Math.max(0, Math.min(cfg.manaCap, p.mana) - had)
     if (p.blastIn > 0 && (p.blastIn -= dt) <= 0) release(m, p)
     if (p.casting && (p.casting.t += dt) >= p.casting.time) {
-      const done = p.casting, next = p.next
-      p.casting = p.next = null
+      const done = p.casting
+      p.casting = null
       finishCast(m, p, done)
-      if (next !== null) use(m, p, next)
     }
+    serve(m, p)
     p.shield -= dt
     p.cd.shield -= dt
     p.cd.blast -= dt

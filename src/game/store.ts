@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { type Config, DEFAULT_CONFIG, type WizardName } from '../sim/config'
-import { type Cheats, type MatchStats, NO_CHEATS } from '../sim/types'
+import { type Cheats, type MatchStats, NO_CHEATS, type Order } from '../sim/types'
 
 export type Phase = 'menu' | 'playing' | 'paused' | 'over'
 /** Full-screen layers that can open over any phase. Opening one during play pauses the match */
 export type Panel = 'codex' | 'account' | 'history' | null
+
+export type Button = Order | 'shield' | 'blast'
 
 export interface MatchResult {
   id: string
@@ -44,9 +46,11 @@ interface GameState {
   speed: number
   showHitboxes: boolean
   lastResult: MatchResult | null
+  /** The last button you used in the match, by click or key, and whether the game could do it */
+  pressed: { what: Button; ok: boolean } | null
 }
 
 /** App state. Read it anywhere; change phase, config, cheats and speed only through `session` so the running match hears about it */
 export const useGame = create<GameState>(() => ({
-  phase: 'menu', panel: null, devOpen: false, hero: null, rival: null, rivalPick: null, menu: 'creatures', config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null,
+  phase: 'menu', panel: null, devOpen: false, hero: null, rival: null, rivalPick: null, menu: 'creatures', config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null, pressed: null,
 }))

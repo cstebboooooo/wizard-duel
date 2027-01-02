@@ -1,4 +1,4 @@
-import type { Config, GatherDef, SpellEffect, TraitDef, WizardName } from './config'
+import type { Config, GatherDef, SpellDef, SpellEffect, TraitDef, WizardName } from './config'
 
 /** 1 is you (bottom of the arena, walking up), -1 is the rival */
 export type Side = 1 | -1
@@ -31,8 +31,8 @@ export interface Wizard extends Point {
   /** Seconds of shield left, 0 or less when down */
   shield: number
   casting: Casting | null
-  /** Lined up to cast as soon as the current cast ends */
-  next: Order | null
+  /** Waiting their turn, first in line first. Each is paid for when its turn comes, and waits for the mana if need be */
+  queue: Order[]
   /** Seconds until a charging shockwave goes off */
   blastIn: number
   hurtT: number
@@ -112,7 +112,9 @@ export interface Effects {
   rings: (Point & { t: number; side: Side })[]
   bursts: (Point & { t: number; time: number; r: number; icon?: string; dead?: boolean })[]
   /** Floating text */
-  losses: (Point & { t: number; text: string; col?: string })[]
+  losses: (Point & { t: number; text: string; col?: string; size?: number; /** Says why a press did nothing. Only the latest is kept */ no?: true })[]
+  /** Spells that just went off, and the creatures they landed on */
+  casts: { side: Side; spell: SpellDef; from: Point; to: Unit[]; t: number }[]
   flash: { text: string; col: string; t: number } | null
   shake: number
 }

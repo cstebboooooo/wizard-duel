@@ -2,10 +2,10 @@ import { useMatch } from '../../game/session'
 import { useGame } from '../../game/store'
 import type { WizardName } from '../../sim/config'
 import { describeMana, describePassive } from '../../sim/describe'
-import { itemOf, num } from '../../sim/engine'
-import type { Order } from '../../sim/types'
+import { num } from '../../sim/engine'
 import { DescriptionView, Tip } from '../Tooltip'
-import { Cards, classes, fill, type Who } from './Cards'
+import { Cards, classes, type Who } from './Cards'
+import { Casting, Line } from './Line'
 
 function Health({ who }: { who: Who }) {
   const hp = useMatch((m) => Math.max(0, m[who].hp), 0), max = useMatch((m) => m[who].maxHp, 1)
@@ -31,21 +31,6 @@ function Mana({ who, kind }: { who: Who; kind: WizardName }) {
   )
 }
 
-/** What a wizard is doing right now, and what it has lined up */
-function Casting({ who, kind }: { who: Who; kind: WizardName }) {
-  const config = useGame((s) => s.config)
-  const k = useMatch((m) => { const c = m[who].casting; return c ? Math.round((c.t / c.time) * 60) / 60 : -1 }, -1)
-  const what = useMatch((m) => m[who].casting?.what ?? null, null), next = useMatch((m) => m[who].next, null)
-  const named = (o: Order) => { const d = itemOf(config, kind, o); return `${d.icon} ${d.name}` }
-  return (
-    <div className={classes('g-casting', what !== null && 'busy')}>
-      {what !== null && <span className="g-fill" style={fill(k)} />}
-      <span>{what === null ? (who === 'you' ? 'Ready to cast' : 'Not casting') : named(what)}</span>
-      {next !== null && <span className="muted">then {named(next)}</span>}
-    </div>
-  )
-}
-
 /** Everything about one wizard, for the space beside the field. `children` sit under the cards */
 export function Side({ who, kind, children }: { who: Who; kind: WizardName; children?: React.ReactNode }) {
   const config = useGame((s) => s.config), { icon, passive } = config.wizards[kind]
@@ -60,7 +45,7 @@ export function Side({ who, kind, children }: { who: Who; kind: WizardName; chil
       </header>
       <Health who={who} />
       <Mana who={who} kind={kind} />
-      <Casting who={who} kind={kind} />
+      {who === 'you' ? <Line kind={kind} /> : <Casting who="foe" kind={kind} />}
       <Cards who={who} kind={kind} />
       {children}
     </section>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { session, useMatch } from '../../game/session'
 import { useGame } from '../../game/store'
 import { draw, type Thing } from '../../render/draw'
+import { Juice } from '../../render/juice'
 import { ARENA, num } from '../../sim/engine'
 import { Bubble } from '../Tooltip'
 import { inspect, type Info, pick } from './inspect'
@@ -18,12 +19,13 @@ export function Arena({ numbers }: { numbers: boolean }) {
   useEffect(() => {
     const canvas = ref.current!, x = canvas.getContext('2d')!
     let box = canvas.getBoundingClientRect(), pointer: { x: number; y: number; t: number } | null = null, thing: Thing | null = null
+    const juice = new Juice()
     let time = 0, last = performance.now()
     const measure = () => { box = canvas.getBoundingClientRect() }
 
     const frame = () => {
-      const m = session.match, { phase, showHitboxes } = useGame.getState(), now = performance.now()
-      if (phase !== 'paused') time += now - last // idle animation holds still too
+      const m = session.match, { phase, showHitboxes } = useGame.getState(), now = performance.now(), passed = phase === 'paused' ? 0 : now - last
+      time += passed // idle animation holds still while paused
       last = now
       if (!m || !box.width) return
       const w = Math.round(box.width * Math.min(3, devicePixelRatio)), h = Math.round(w * (ARENA.h / ARENA.w))
@@ -31,7 +33,8 @@ export function Arena({ numbers }: { numbers: boolean }) {
       let found = pointer && phase !== 'over' ? pick(m, { x: (pointer.x - box.left) * (ARENA.w / box.width), y: (pointer.y - box.top) * (ARENA.h / box.height) }, time) : null
       if (pointer && found !== thing && phase === 'playing' && now - pointer.t > IDLE) found = null
       if (found !== thing) { thing = found; setHover(thing && pointer && { thing, x: pointer.x, y: pointer.y }) }
-      draw(x, m, { scale: w / ARENA.w, time, hitboxes: showHitboxes, numbers, hover: thing })
+      juice.update(m, Math.min(0.05, passed / 1000))
+      draw(x, m, { scale: w / ARENA.w, time, hitboxes: showHitboxes, numbers, hover: thing, juice })
     }
 
     const move = (e: PointerEvent) => {

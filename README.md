@@ -35,13 +35,13 @@ pnpm build
 - Every wizard has four creatures, four spells and a passive that is always on. The casting menu switches between creatures and spells, and each spell has its own cooldown.
 - Each wizard leans towards its own way of winning: Dinosaur's creatures are tough bruisers, Shark's a fast swarm, Farmer's grow over time and Boulder Boy's wall up with armor. Two creatures per side have a small ability (`trait` in the config) that fits.
 - Your rival is a surprise unless you pick one on the title screen.
-- Summons and spells take time to cast. A wizard casts one thing at a time, and a tap during a cast lines up the next one.
+- Summons and spells take time to cast. A wizard casts one thing at a time, and up to five more can wait in line. Whatever is first in line waits for its mana, then starts by itself; tap it in the line to take it back.
 - Attacks have a wind-up, then land on whoever is still within reach, so a wizard can step or Shield out of one.
 - A creature that takes damage and survives is thrown back. The bigger the attacker, the further the throw. If it was already winding up, its blow lands first.
 - Armor (yellow pips) soaks up one whole hit per point, and a creature that loses armor isn't thrown.
 - A creature is thrown back to its own side after hitting a wizard, even if Shield blocks it.
 
-Keys: WASD or arrows walk, `1`-`4` summon, `5`-`8` cast spells, `R` switches the menu between creatures and spells, `Q` Shield, `E` Shockwave, `P` or `Space` pause, `F` full screen, `` ` `` dev mode.
+Keys: WASD or arrows walk, `1`-`4` summon, `5`-`8` cast spells, `R` switches the menu between creatures and spells, `X` takes back the last thing in line, `Q` Shield, `E` Shockwave, `P` or `Space` pause, `F` full screen, `` ` `` dev mode.
 
 ## Sign-in
 

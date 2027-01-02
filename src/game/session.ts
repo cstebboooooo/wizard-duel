@@ -1,10 +1,10 @@
 // Owns the running match and the clock that drives it. The UI calls these; nothing else should step a match.
 import { useSyncExternalStore } from 'react'
-import { type Config, isDefault, surpriseFor, type WizardName } from '../sim/config'
-import { blast, createMatch, order, shield, step } from '../sim/engine'
+import { type Config, isDefault, type SpellDef, surpriseFor, type WizardName } from '../sim/config'
+import { blast, clamp, createMatch, itemOf, order, pointless, shield, step } from '../sim/engine'
 import { type Cheats, type Match, NO_CHEATS, type Order } from '../sim/types'
 import { heldMove } from './input'
-import { type MatchResult, type Panel, useGame } from './store'
+import { type Button, type MatchResult, type Panel, useGame } from './store'
 
 let match: Match | null = null
 /** What has made this match unofficial so far, besides numbers that are still changed. Once in, it stays */
@@ -53,6 +53,15 @@ function finish(m: Match) {
   endListeners.forEach((f) => f(result))
 }
 
+// ---- Answering every press, even when the answer is no ----
+const wait = (s: number) => `Ready in ${Math.ceil(s)}s`
+function refuse(m: Match, what: Button, why: string) {
+  set({ pressed: { what, ok: false } })
+  m.fx.losses = m.fx.losses.filter((l) => !l.no) // one at a time, however fast you press
+  m.fx.losses.push({ x: clamp(m.you.x, 80, 280), y: m.you.y - 34, t: 1.1, text: why, col: '#ffd454', size: 15, no: true })
+}
+const free = (m: Match, what: 'shield' | 'blast', ok: boolean) => (ok ? set({ pressed: { what, ok } }) : refuse(m, what, wait(m.you.cd[what])))
+
 export const session = {
   get match() { return match },
 
@@ -76,9 +85,16 @@ export const session = {
   openPanel(panel: Panel) { session.pause(); set({ panel }) },
   closePanel() { set({ panel: null }) },
 
-  order(what: Order) { const m = playing(); if (m) order(m, m.you, what) },
-  shield() { const m = playing(); if (m) shield(m, m.you) },
-  blast() { const m = playing(); if (m) blast(m, m.you) },
+  order(what: Order) {
+    const m = playing()
+    if (!m) return
+    const why = order(m, m.you, what)
+    why ? refuse(m, what, why) : set({ pressed: { what, ok: true } })
+  },
+  /** Takes something back out of the line: the one at `i`, or the last */
+  takeBack(i = -1) { const m = playing(); if (m) { m.you.queue.splice(i, 1); emit() } },
+  shield() { const m = playing(); if (m) free(m, 'shield', shield(m, m.you)) },
+  blast() { const m = playing(); if (m) free(m, 'blast', blast(m, m.you)) },
 
   /** Applies at once, even mid-match. Creatures already out keep their numbers */
   setConfig(config: Config) {
@@ -106,7 +122,10 @@ export const session = {
 
 function advance(m: Match, dt: number) {
   if (stale && !m.winner) audit()
+  const [first] = m.you.queue, { length } = m.you.queue
   step(m, dt, heldMove())
+  // Its turn came, but it was a spell with nothing left to work on
+  if (m.you.queue.length < length && !m.you.casting && !m.winner) refuse(m, first, pointless(m, m.you, itemOf(m.cfg, m.you.kind, first) as SpellDef) || 'Nothing to cast it on')
   if (m.winner && get().phase !== 'over') finish(m)
 }
 
