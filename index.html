@@ -35,22 +35,23 @@ const TRICKLE=18; // seconds per free mana
 const SHARD={mana:1,every:4.8,max:3,reach:28}; // mana each, seconds between shards, most waiting on one side, pickup distance
 // What both wizards can do themselves, for free but with a cooldown (seconds)
 const SHIELD={time:3,cooldown:16}; // instant, so it can answer a wind-up
-const BLAST={radius:75,dmg:1,cooldown:24,windup:.6};
+const BLAST={radius:75,dmg:1,cooldown:24,windup:.6,push:400};
 // Seconds to cast: a summon takes longer the more mana it costs. A wizard casts one thing at a time but can keep walking
 const CAST={summon:.9,perMana:.3,spell:1.6};
 const WALK={you:135,foe:84}; // wizard walking speed
 const REACH=25; // gap a swing can still cross when it lands. Anyone further away by then has dodged it
 const ATTACK_GAP=12; // seconds between attacks = this / attack speed
 const windup=r=>.4+r*.028; // seconds a creature rears back before its blow lands, longer for big ones
-const TOSS=.8; // seconds a hit creature spends flying back to its side
+const push=r=>20+(r-13)*13; // how far a blow throws its target, by the attacker's size: a Fish nudges, a Mammoth launches
+const toss=d=>.2+d/330; // seconds spent in the air, by distance
 // Creature numbers: attack speed, damage, hp, mana cost, walking speed, size, armor (0 if left out), enemies hit per attack (1 if left out)
-// Each point of armor soaks up one whole hit, however hard, and the creature holds its ground instead of being sent back
-// Small ones are quick and cheap, and buy time: any hit sends a creature back. Heavy ones are slow, huge and keep coming
+// Each point of armor soaks up one whole hit, however hard, and the creature holds its ground instead of being thrown
+// Small ones are quick and cheap but only nudge what they hit. Big ones are slow and throw it a long way
 const HEAVY=26; // creatures this size or bigger look and land like a threat
 // 1 health = 1 pip, 1 armor = 1 yellow pip
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:20,effect:'tough',time:10,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,.5,4,1,34,14],['Ankylosaurus','🐊',2.5,3,8,3,24,21,1],['Mammoth','🦣',2.5,2,12,3,21,25],['T-Rex','🦖',2,6,12,6,17,31,1]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:20,effect:'fast',time:10,col:'#4dffe1'},cards:[['Fish','🐟',7,1,4,1,38,13],['Crab','🦀',5,1,2,2,28,16,3],['Octopus','🐙',7,1,10,2,24,21,0,3],['Pirate Ship','⛵',3,6,13,7,16,32,1]]}};
+ Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:20,effect:'tough',time:10,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,.5,4,1,34,14],['Ankylosaurus','🐊',2.5,3,8,3,24,21,1],['Mammoth','🦣',2.5,3,12,3,21,25],['T-Rex','🦖',2,6,12,6,17,31,1]]},
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:20,effect:'fast',time:10,col:'#4dffe1'},cards:[['Fish','🐟',7,1,4,1,38,13],['Crab','🦀',5,1,2,2,28,16,2],['Octopus','🐙',7,1,11,2,24,21,0,3],['Pirate Ship','⛵',3,6,13,7,16,32,1]]}};
 let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,shake=0,freeze=0,puffs=[],rings=[],bursts=[],losses=[],playing=false;
 const keys=new Set(),stick={x:0,y:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -68,7 +69,7 @@ function menu(){
   playing=false;units=[];shards=[];over='';bar.innerHTML='';
   const r=row();for(const k in BOOK)button(BOOK[k].icon+'<br>Play '+k,()=>start(k),r);
 }
-function wizard(name,side,mana){return{r:22,x:180,y:side==1?440:100,hp:15,mana,shield:0,casting:null,next:null,blastIn:0,hurtT:0,cd:{shield:0,blast:0,spell:0},shardIn:2,side,...BOOK[name]}}
+function wizard(name,side,mana){return{r:22,x:180,y:side==1?440:100,hp:40,mana,shield:0,casting:null,next:null,blastIn:0,hurtT:0,cd:{shield:0,blast:0,spell:0},shardIn:2,side,...BOOK[name]}}
 function start(k){
   you=wizard(k,1,3);foe=wizard(Object.keys(BOOK).find(n=>n!=k),-1,2);
   units=[];shards=[];over='';think=clock=shake=freeze=0;want=flash=null;puffs=[];rings=[];bursts=[];losses=[];playing=true;bar.innerHTML='';
@@ -156,7 +157,7 @@ function blast(p){
 }
 function release(p){
   rings.push({x:p.x,y:p.y,t:.6,side:p.side});shake=Math.max(shake,.3);
-  for(const u of units)if(u.side!=p.side&&u.hp>0&&!u.fly&&dist(u,p)-u.r<=BLAST.radius&&hurt(u,BLAST.dmg))knock(u);
+  for(const u of units)if(u.side!=p.side&&u.hp>0&&!u.fly&&dist(u,p)-u.r<=BLAST.radius&&hurt(u,BLAST.dmg))knock(u,p,BLAST.push);
 }
 // Returns whether any damage got through
 function hurt(o,dmg){
@@ -167,13 +168,14 @@ function hurt(o,dmg){
   else{o.hurtT=.4;losses.push({x:o.x,y:o.y-30*o.side,t:1.2,text:'-'+num(loss)})}
   return true;
 }
-// A creature that survives a hit is thrown back to the start of its side, keeping its health and everything else.
+// A creature that survives a hit is thrown straight away from whoever hit it, keeping its health and everything else.
 // One already rearing back to strike finishes its blow first, so small ones can't keep a giant from ever landing a hit
-function knock(u){
+function knock(u,from,far){
   if(u.hp<=0){bursts.push({x:u.x,y:u.y,t:.9,time:.9,r:u.r,icon:u.icon,dead:true});return}
-  if(u.swing>0){u.reel=true;return}
-  u.reel=false;u.grab=[];
-  u.fly={x:u.x,y:u.y,t:0,tx:clamp((u.side==1?you:foe).x+Math.random()*30-15,u.r,360-u.r),ty:u.side==1?465:75};
+  if(u.swing>0){if(!u.reel||far>u.reel.far)u.reel={from:{x:from.x,y:from.y},far};return}
+  u.reel=null;u.grab=[];
+  const d=dist(u,from),a=d?(u.x-from.x)/d:0,b=d?(u.y-from.y)/d:u.side;
+  u.fly={x:u.x,y:u.y,t:0,far,time:toss(far),tx:clamp(u.x+a*far,u.r,360-u.r),ty:clamp(u.y+b*far,75,465)};
 }
 
 // ---- Each moment of play ----
@@ -235,8 +237,8 @@ function step(dt){
   for(const u of units){
     u.cd-=dt;u.fast-=dt;u.tough-=dt;
     if(u.fly){
-      const f=u.fly,k=Math.min(1,(f.t+=dt)/TOSS);u.x=f.x+(f.tx-f.x)*k;u.y=f.y+(f.ty-f.y)*k;
-      if(k==1){u.fly=null;puffs.push({x:u.x,y:u.y+u.r*.6,t:.4});if(u.r>=HEAVY)shake=Math.max(shake,.25)}
+      const f=u.fly,k=Math.min(1,(f.t+=dt)/f.time);u.x=f.x+(f.tx-f.x)*k;u.y=f.y+(f.ty-f.y)*k;
+      if(k==1){u.fly=null;if(f.far>60)puffs.push({x:u.x,y:u.y+u.r*.6,t:.4});if(u.r>=HEAVY&&f.far>60)shake=Math.max(shake,.25)}
       continue;
     }
     if(u.swing>0||u.hp<=0)continue;
@@ -246,7 +248,7 @@ function step(dt){
     if(gap(u,t)>0){u.x+=(t.x-u.x)/d*go;u.y+=(t.y-u.y)/d*go}
   }
   // First a creature rears back, then its blow lands. Blows that land together all count
-  const struck=new Set(),landed=[],fighters=units.filter(u=>u.hp>0&&!u.fly);
+  const struck=new Map(),landed=[],fighters=units.filter(u=>u.hp>0&&!u.fly);
   for(const u of fighters){
     if(u.swing>0){if((u.swing-=dt)<=0)landed.push(u)}
     else if(u.cd<=0&&gap(u,u.target)<=0){u.swing=windup(u.r);u.cd=u.wait}
@@ -262,11 +264,13 @@ function step(dt){
     for(const o of hit){
       const d=dist(u,o)||1;
       bursts.push({x:o.x+(u.x-o.x)/d*o.r*.7,y:o.y+(u.y-o.y)/d*o.r*.7,t:heavy?.6:.4,time:heavy?.6:.4,r:heavy?46:24});
-      if(hurt(o,u.dmg))struck.add(o);
+      if(hurt(o,u.dmg)&&!(struck.get(o)?.r>=u.r))struck.set(o,u); // the biggest attacker decides the throw
       freeze=Math.max(freeze,heavy?.18:.07);shake=Math.max(shake,heavy?.6:.12);
     }
   }
-  for(const u of fighters)if(struck.has(u)||(u.reel&&u.swing<=0))knock(u);
+  const throws=fighters.filter(u=>struck.has(u)).map(u=>{const by=struck.get(u);return[u,{x:by.x,y:by.y},push(by.r)]});
+  for(const t of throws)knock(...t);
+  for(const u of fighters)if(u.reel&&u.swing<=0&&!u.fly&&u.hp>0)knock(u,u.reel.from,u.reel.far);
   units=units.filter(u=>u.hp>0);
   if(foe.hp<=0)over='You win!';else if(you.hp<=0)over='You lose';
   if(over)rematch();
@@ -283,7 +287,7 @@ function gem(s){
 }
 // Where a creature is drawn: leaning back, lunging in, or tumbling through the air
 function pose(u){
-  if(u.fly){const k=Math.min(1,u.fly.t/TOSS);return{x:u.x,y:u.y-Math.sin(k*Math.PI)*45,turn:k*Math.PI*2*u.side,size:1+Math.sin(k*Math.PI)*.2}}
+  if(u.fly){const {t,time,far}=u.fly,k=Math.min(1,t/time),up=Math.sin(k*Math.PI);return{x:u.x,y:u.y-up*far*.25,turn:far>100?k*Math.PI*2*u.side:up*far*.005*u.side,size:1+up*far*.001}}
   const t=u.target,since=u.wait-windup(u.r)-u.cd; // time since its last blow landed
   let lean=0,size=1,jitter=0;
   if(u.swing>0){
@@ -297,15 +301,15 @@ function pose(u){
 // Health pips sit behind a creature, away from whoever it is fighting, with yellow armor pips on the end.
 // Just-lost health flashes white before it goes
 function pips(u){
-  const n=u.max+u.plates,row=n>7?Math.ceil(n/2):n,rows=Math.ceil(n/row),w=9,P=pose(u),back=P.y+u.side*(u.r*P.size+9),col=u.hp/u.max>.4?'#6ee787':'#ff5b4f';
+  const n=u.max+u.plates,row=n>7?Math.ceil(n/2):n,rows=Math.ceil(n/row),w=6.6,P=pose(u),back=P.y+u.side*(u.r*P.size+7),col=u.hp/u.max>.4?'#6ee787':'#ff5b4f';
   const top=u.side==1?back:back-(rows-1)*w;
   x.fillStyle='#0b0f18c0';x.beginPath();x.roundRect(P.x-row*w/2-2,top-w/2-1,row*w+4,rows*w+2,6);x.fill();
   for(let i=0;i<n;i++){
     const line=Math.floor(i/row),count=Math.min(row,n-line*row),o={x:P.x+(i%row-(count-1)/2)*w,y:top+line*w};
-    disc(o,3.4,'#3a4257');
+    disc(o,2.5,'#3a4257');
     for(const [v,c] of i>=u.max?[[u.armor+u.max,'#ffd60a']]:[[u.ghost,'#fff'],[u.hp,col]]){
       const part=clamp(v-i,0,1);if(part<=0)continue;
-      x.fillStyle=c;x.beginPath();x.arc(o.x,o.y,3.4,Math.PI*(1.5-part),Math.PI*(1.5+part));x.fill();
+      x.fillStyle=c;x.beginPath();x.arc(o.x,o.y,2.5,Math.PI*(1.5-part),Math.PI*(1.5+part));x.fill();
     }
   }
 }
