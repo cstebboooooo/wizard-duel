@@ -1,6 +1,5 @@
 // Plain-language descriptions of everything in the game, written from the live numbers so they never go stale
-import { type CardDef, type Config, type PassiveDef, pushDistance, type SpellDef, type SpellEffect, type TraitDef, castTime, windupTime, type WizardName } from './config'
-import { ARENA } from './engine'
+import { type CardDef, type Config, type PassiveDef, type SpellDef, type SpellEffect, type TraitDef, castTime, windupTime, type WizardName } from './config'
 
 export interface Fact { label: string; value: string; /** What the number means in play */ hint?: string }
 export interface Description { icon: string; title: string; cost?: number; summary: string; facts: Fact[] }
@@ -17,7 +16,7 @@ export function briefTrait(a: TraitDef): string {
     case 'forage': return `Digs up 1 mana every ${secs(a.every)} it stays alive.`
     case 'fatten': return `Gains 1 health and ${plain(a.dmg)} damage every ${secs(a.every)}, up to ${a.times} times.`
     case 'shell': return `Grows back 1 lost armor every ${secs(a.every)}.`
-    case 'butt': return `Throws what it hits ${plain(a.push)} times as far.`
+    case 'butt': return `Breaks off the attack of any creature it hits and keeps it from attacking for ${secs(a.daze)}.`
   }
 }
 
@@ -25,9 +24,9 @@ export function describeCard(c: Config, card: CardDef): Description {
   const every = c.attackGap / card.speed, heavy = card.size >= c.heavy
   const traits = [
     card.trait ? `${card.trait.icon} ${card.trait.name}: ${briefTrait(card.trait)}` : '',
-    heavy ? 'A heavy hitter: slow, but its blows throw survivors far.' : card.cost <= 1 ? 'Cheap and quick.' : '',
+    heavy ? 'A heavy hitter: slow to arrive, but every blow counts.' : card.cost <= 1 ? 'Cheap and quick.' : '',
     card.arms > 1 ? `Hits up to ${card.arms} enemies at once.` : '',
-    card.armor ? `Armor soaks up ${card.armor === 1 ? 'one whole hit' : `${card.armor} whole hits`}, however hard, and it holds its ground.` : '',
+    card.armor ? `Armor soaks up ${card.armor === 1 ? 'one whole hit' : `${card.armor} whole hits`}, however hard.` : '',
   ].filter(Boolean)
   return {
     icon: card.icon, title: card.name, cost: card.cost,
@@ -40,7 +39,6 @@ export function describeCard(c: Config, card: CardDef): Description {
       { label: 'Damage per second', value: (card.dmg / every).toFixed(2), hint: 'Against one target' },
       { label: 'Wind-up', value: secs(windupTime(c, card.size)), hint: 'The window to step away or Shield' },
       { label: 'Walking speed', value: plain(card.walk) },
-      { label: 'Throws enemies', value: plain(Math.max(0, pushDistance(c, card.size)) * (card.trait?.effect === 'butt' ? card.trait.push : 1)), hint: `The arena is ${ARENA.w} wide` },
       { label: 'Time to summon', value: secs(castTime(c, card.cost)) },
     ],
   }
@@ -94,7 +92,7 @@ export function describeSpell(c: Config, who: WizardName, s: SpellDef): Descript
       case 'whirl': return ['Drags every enemy creature together in their own half, too dizzy to move or attack.', lasts!]
       case 'quake': return ['Breaks all the armor on enemy creatures and leaves them unable to move or attack.', lasts!]
       case 'meteor': return ['Lands on the nearest enemy creature, hitting everything around it.', { label: 'Damage', value: plain(s.dmg) }, { label: 'Radius', value: plain(s.radius) }]
-      case 'boulder': return ['Rolls straight up the field, knocking back every enemy creature in its way. Line it up first.', { label: 'Damage', value: plain(s.dmg) }, { label: 'Rolling speed', value: plain(s.roll) }]
+      case 'boulder': return ['Rolls straight up the field, hurting every enemy creature in its way. Line it up first.', { label: 'Damage', value: plain(s.dmg) }, { label: 'Rolling speed', value: plain(s.roll) }]
       case 'bounty': return [`${plain(s.mana)} mana worth of ${FINDS[style]} appears right away, ready to collect.`]
       case 'steal': return [`Steals up to ${plain(s.mana)} mana from the rival.`]
       case 'decoy': return ['Goes up in front of the wizard. Enemy creatures that see it attack it instead.', { label: 'Health', value: plain(s.hp) }, { label: 'Seen from', value: plain(s.lure) }, { label: 'Stands for', value: secs(s.time) }]
@@ -135,7 +133,7 @@ export const describeWhack = (c: Config): Description => ({
 })
 
 export const describeBlast = (c: Config): Description => ({
-  icon: '💥', title: 'Shockwave', summary: 'Hurts nearby enemy creatures and throws the survivors right back.',
+  icon: '💥', title: 'Shockwave', summary: 'Hurts nearby enemy creatures and throws the survivors right back. Nothing else can push them.',
   facts: [
     { label: 'Damage', value: plain(c.blast.dmg) },
     { label: 'Radius', value: plain(c.blast.radius) },

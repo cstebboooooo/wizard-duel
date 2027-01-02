@@ -65,8 +65,7 @@ const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
     reach: t('Strike reach', 'A target that gets further away than this has dodged the blow', 'distance', 0, 100, 1),
     'windup.base': t('Base wind-up', 'How long any creature rears back before its blow lands. Your window to dodge', 'seconds', 0.05, 2, 0.05),
     'windup.perSize': t('Extra wind-up by size', 'Seconds added per point of size, so big creatures are easier to dodge', 'seconds', 0, 0.1, 0.001),
-    'push.base': t('Base throw', 'How far a small creature throws what it hits', 'distance', 0, 300, 5),
-    'push.perSize': t('Extra throw by size', 'Distance added per point of size above 13', 'distance', 0, 40, 1),
+    linger: t('Pause before respawning', 'How long a creature stays after its blow before it goes back to where it was cast', 'seconds', 0, 3, 0.1),
     'hitstop.light': t('Pause on a light hit', 'The whole fight holds still this long', 'seconds', 0, 0.5, 0.01),
     'hitstop.heavy': t('Pause on a heavy hit', 'The whole fight holds still this long', 'seconds', 0, 0.5, 0.01),
     heavy: t('Counts as heavy from', 'Creatures this size or bigger look and land like a threat', 'size', 8, 60, 1),
@@ -85,7 +84,7 @@ export const CARD_SPECS: Record<Exclude<keyof CardDef, 'name' | 'icon' | 'trait'
   dmg: t('Damage', 'Health taken by each blow', 'health', 0, 30, 0.5),
   speed: t('Attack speed', 'Higher attacks more often', '', 0.5, 20, 0.5),
   walk: t('Walking speed', 'The arena is 540 long', 'per second', 4, 150, 1),
-  size: t('Size', 'Bigger is easier to hit, winds up slower and throws further', 'radius', 8, 48, 1),
+  size: t('Size', 'Bigger is easier to hit, and winds up slower', 'radius', 8, 48, 1),
   arms: t('Targets per attack', 'How many enemies one blow can hit', 'enemies', 1, 12, 1),
 }
 
@@ -103,7 +102,7 @@ const EFFECT_SPECS: { [E in SpellRule['effect']]: Record<NumbersOf<Extract<Spell
   grow: {
     hp: t('Health gained', 'Added to the toughest creature out, for good', 'health', 0, 30, 1),
     dmg: t('Damage gained', 'Added to every blow it lands', 'health', 0, 10, 0.5),
-    size: t('Size gained', 'Bigger throws further but winds up slower', 'radius', 0, 20, 1),
+    size: t('Size gained', 'Bigger is easier to hit and winds up slower', 'radius', 0, 20, 1),
   },
   slow: { time: lasts, drag: t('Speed divided by', '2 means enemies walk half as fast', '', 1, 10, 0.5) },
   fear: { time: lasts },
@@ -114,7 +113,6 @@ const EFFECT_SPECS: { [E in SpellRule['effect']]: Record<NumbersOf<Extract<Spell
     dmg: t('Damage', 'To every enemy creature in its way', 'health', 0, 20, 0.5),
     roll: t('Rolling speed', 'Slower gives enemies time to walk into it', 'per second', 30, 600, 10),
     size: t('Size', 'Wider catches more', 'radius', 10, 80, 1),
-    push: t('Throw', 'How far it throws whatever survives', 'distance', 0, 400, 10),
   },
   bounty: { mana: t('Mana', 'How much appears, still to be collected', 'mana', 1, 10, 1) },
   steal: { mana: t('Mana', 'The most it can take', 'mana', 1, 10, 1) },
@@ -170,7 +168,7 @@ const TRAIT_SPECS: { [E in TraitRule['effect']]: Record<NumbersOf<Extract<TraitR
     times: t('Ability: times it can grow', 'Also 1 health each time', 'times', 0, 20, 1),
   },
   shell: { every: t('Ability: 1 armor back every', 'Never more than it came with', 'seconds', 1, 60, 1) },
-  butt: { push: t('Ability: throw multiplied by', '2 throws twice as far', 'times', 1, 5, 0.25) },
+  butt: { daze: t('Ability: stops attacks for', 'Any creature it hits', 'seconds', 0, 10, 0.5) },
 }
 
 // ---- Paths ----

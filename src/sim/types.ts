@@ -85,8 +85,10 @@ export interface Unit extends Point {
   decoy?: { lure: number; left: number }
   fly: Flight | null
   target: Unit | Wizard | null
-  /** A throw waiting for its own blow to land first */
-  reel: { from: Point; far: number } | null
+  /** Where it was cast. It comes back here after every attack */
+  home: Point
+  /** Seconds until it goes back there, or null when it hasn't just attacked */
+  leave: number | null
   // Only for show
   grab: Point[]
   ghost: number
@@ -95,7 +97,7 @@ export interface Unit extends Point {
 }
 
 /** A boulder on its way across the field */
-export interface Roller extends Point { id: number; side: Side; r: number; dmg: number; roll: number; push: number; name: string; hit: number[] }
+export interface Roller extends Point { id: number; side: Side; r: number; dmg: number; roll: number; name: string; hit: number[] }
 
 export interface Shard extends Point {
   id: number

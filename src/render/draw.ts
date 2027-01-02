@@ -177,6 +177,13 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     if (s.quake) around(3, R * 0.8, (c, d) => text('💫', c, b - R + (d - b) * 0.3, 12))
   }
 
+  /** Where a creature comes back to after an attack */
+  function respawnPoint(u: Unit) {
+    if (u.decoy || dist(u, u.home) < u.r) return
+    x.globalAlpha = 0.45; x.setLineDash([5, 5]); x.beginPath(); x.ellipse(u.home.x, u.home.y + u.r * 0.5, u.r * 0.9, u.r * 0.45, 0, 0, 7)
+    x.strokeStyle = u.side === 1 ? '#9db8ff' : '#ff8d99'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); text(u.icon, u.home.x, u.home.y + u.r * 0.35, u.r * 0.7); x.globalAlpha = 1
+  }
+
   /** Lying around a creature's feet, under it */
   function underfoot(u: Unit) {
     const s = u.spells
@@ -279,6 +286,7 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     if (p === you && !m.winner) text(`Enemy ground: -${num(cfg.raid.dmg)} every ${+cfg.raid.every.toFixed(2)}s`, 180, ARENA.h / 2 + 14, 13, '#ffb3bb', true)
   }
   juice.draw(x, 'under')
+  m.units.forEach(respawnPoint)
   m.units.forEach(underfoot)
   m.shards.forEach(gem)
   for (const u of m.units)

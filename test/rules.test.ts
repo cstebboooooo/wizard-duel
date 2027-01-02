@@ -1,7 +1,7 @@
 // One check per spell, passive and way of gathering mana
 import { expect, test } from 'vitest'
 import { castTime, DEFAULT_CONFIG, type SpellEffect, WIZARDS, type WizardName } from '../src/sim/config'
-import { cast, createMatch, order, pointless, spawn, step, whack } from '../src/sim/engine'
+import { blast, cast, createMatch, order, pointless, spawn, step, whack } from '../src/sim/engine'
 import { mulberry32 } from '../src/sim/rng'
 import { type Held, type Match, NO_CHEATS, spellIndex, spellOrder, type Unit } from '../src/sim/types'
 
@@ -73,7 +73,7 @@ test('curses change enemy creatures', () => {
   expect(pair.every((u) => Math.abs(u.x - 180) < 20 && u.y < 200)).toBe(true)
 })
 
-test('meteor and boulder hurt what they hit and throw it back', () => {
+test('meteor and boulder hurt what they hit', () => {
   const sky = duel('Dinosaur'), hit = theirs(sky, 2, { x: 180, y: 250 }), safe = theirs(sky, 2, { x: 40, y: 90 })
   use(sky, 'meteor')
   expect([hit.hp, safe.hp]).toEqual([6, 10])
@@ -234,21 +234,52 @@ test('a shield lasts as long as it is held, costs mana by the second and blocks 
   run(m, 2, HOLD)
   expect(m.you.hp).toBe(m.you.maxHp)
   expect(m.stats.you.hitsShielded).toBe(1)
-  expect(fish.fly ?? fish.y < 300).toBeTruthy() // thrown back, as before
+  expect(fish.fly).toBeNull()
+  expect(fish.y).toBeLessThan(fish.home.y + 60) // blocked, and back where it was cast
   expect(m.you.mana).toBeCloseTo(8.1, 0)
   run(m, 0.1)
   expect(m.you.shield).toBe(0)
-  run(m, 9, HOLD)
+  m.units = []
+  m.you.mana = 2
+  run(m, 3, HOLD)
   expect(m.you.shield).toBe(0) // ran dry
   expect(m.stats.you.shields).toBe(2)
 })
 
-test('a creature that hurts a wizard respawns at its own end, with the health it had', () => {
+test('after one attack a creature respawns where it was cast, whatever came of it', () => {
+  for (const held of [{ x: 0, y: 0 }, HOLD]) { // hurt you, then blocked
+    const { m, fish } = bitten()
+    fish.home = { x: 70, y: 130 }
+    fish.hp = 3
+    run(m, 1.25, held)
+    expect(m.you.maxHp - m.you.hp).toBe(held === HOLD ? 0 : 1)
+    expect([fish.home, fish.hp, fish.fly]).toEqual([{ x: 70, y: 130 }, 3, null])
+    expect(Math.hypot(fish.x - 70, fish.y - 130)).toBeLessThan(20)
+  }
+})
+
+test('creatures trade blows before either respawns, and being hurt moves nobody', () => {
+  const m = duel('Dinosaur'), mammoth = mine(m, 2, { x: 180, y: 300 }), fish = theirs(m, 0, { x: 180, y: 262 })
+  mammoth.home = { x: 300, y: 450 }; fish.home = { x: 60, y: 90 }
+  const at = { x: mammoth.x, y: mammoth.y }
+  while (mammoth.hp === mammoth.max) step(m, 1 / 60)
+  run(m, 0.2)
+  expect({ x: mammoth.x, y: mammoth.y }).toEqual(at) // hit, and still standing there
+  run(m, 0.9)
+  expect(fish.hp).toBe(1.5) // 2, and half more for the grudge
+  expect([fish.y < 120, mammoth.y > 430]).toEqual([true, true])
+})
+
+test('only Shockwave throws creatures back, breaking off their attack', () => {
   const { m, fish } = bitten()
-  fish.hp = 3
-  for (let i = 0; i < 120 && m.you.hp === m.you.maxHp; i++) step(m, 1 / 60)
-  expect(m.you.hp).toBe(m.you.maxHp - 1)
-  expect([fish.y, fish.hp, fish.fly]).toEqual([75, 3, null])
+  run(m, 0.1)
+  expect(fish.swing).toBeGreaterThan(0)
+  blast(m, m.you)
+  run(m, DEFAULT_CONFIG.blast.windup + 0.05)
+  expect(fish.fly).not.toBeNull()
+  expect(fish.swing).toBe(0)
+  run(m, 1)
+  expect(m.you.hp).toBe(m.you.maxHp)
 })
 
 test('a whack takes one health and moves nothing', () => {

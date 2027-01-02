@@ -1,5 +1,5 @@
 // The rules of the duel. No DOM, no drawing, no globals: everything hangs off a Match, so it can run headless too.
-import { type CardDef, type Config, pushDistance, type SpellDef, type SpellEffect, castTime, surpriseFor, windupTime, type WizardName } from './config'
+import { type CardDef, type Config, type SpellDef, type SpellEffect, castTime, surpriseFor, windupTime, type WizardName } from './config'
 import { type CardStats, type Cheats, type Held, type Match, NO_CHEATS, type Order, type Point, type Shard, type Side, type SideStats, spellIndex, type Unit, type Wizard } from './types'
 
 export const ARENA = { w: 360, h: 540 }
@@ -99,7 +99,7 @@ const use = (m: Match, p: Wizard, what: Order) => (typeof what === 'number' ? su
 const unit = (m: Match, side: Side, c: Omit<CardDef, 'cost'>, at: Point): Unit => ({
   id: m.nextId++, name: c.name, icon: c.icon, dmg: c.dmg, walk: c.walk, r: c.size, armor: c.armor, plates: c.armor, arms: c.arms,
   grab: [], hp: c.hp, max: c.hp, ghost: c.hp, ghostT: 0, wait: m.cfg.attackGap / c.speed, cd: 0, spells: {}, mend: 0, grudge: 0, trait: c.trait, traitT: 0, traitN: 0, swing: 0, hitT: 0,
-  fly: null, target: null, reel: null, side, x: at.x, y: at.y,
+  fly: null, target: null, home: { x: at.x, y: at.y }, leave: null, side, x: at.x, y: at.y,
 })
 
 /** Puts a creature on the field at once. Dev mode uses this directly */
@@ -170,11 +170,11 @@ function work(m: Match, p: Wizard, s: SpellDef) {
       const [near] = reached(m, p, s), at = { x: near.x, y: near.y }
       m.fx.bursts.push({ ...at, t: 0.9, time: 0.9, r: s.radius, icon: s.icon })
       m.fx.shake = 0.8
-      for (const u of m.units) if (u.side !== p.side && u.hp > 0 && dist(u, at) - u.r <= s.radius && hurt(m, u, s.dmg, s.name)) knock(m, u, at, 150)
+      for (const u of m.units) if (u.side !== p.side && u.hp > 0 && dist(u, at) - u.r <= s.radius && hurt(m, u, s.dmg, s.name) && u.hp <= 0) fall(m, u)
       return
     }
     case 'boulder':
-      return void m.rollers.push({ id: m.nextId++, side: p.side, x: p.x, y: p.y - p.side * (p.r + s.size), r: s.size, dmg: s.dmg, roll: s.roll, push: s.push, name: s.name, hit: [] })
+      return void m.rollers.push({ id: m.nextId++, side: p.side, x: p.x, y: p.y - p.side * (p.r + s.size), r: s.size, dmg: s.dmg, roll: s.roll, name: s.name, hit: [] })
     case 'bounty': return placeShards(m, p, s.mana, true)
     case 'steal': {
       const got = Math.min(s.mana, rival.mana)
@@ -280,7 +280,7 @@ function release(m: Match, p: Wizard) {
   m.fx.rings.push({ x: p.x, y: p.y, t: 0.6, side: p.side })
   m.fx.shake = Math.max(m.fx.shake, 0.3)
   for (const u of m.units)
-    if (u.side !== p.side && u.hp > 0 && !u.fly && dist(u, p) - u.r <= b.radius && hurt(m, u, b.dmg, 'Shockwave')) knock(m, u, p, b.push)
+    if (u.side !== p.side && u.hp > 0 && !u.fly && dist(u, p) - u.r <= b.radius && hurt(m, u, b.dmg, 'Shockwave')) u.hp > 0 ? knock(u, p, b.push) : fall(m, u)
 }
 
 /** Returns whether any damage got through. `pierce` goes through a shield */
@@ -333,34 +333,28 @@ function grudge(m: Match, u: Unit) {
 /** Sends a creature through the air to a spot */
 function fling(u: Unit, to: Point) {
   const far = dist(u, to)
-  u.reel = null
   u.grab = []
   u.fly = { x: u.x, y: u.y, t: 0, far, time: flightTime(far), tx: to.x, ty: to.y }
 }
 
 const fall = (m: Match, u: Unit) => void m.fx.bursts.push({ x: u.x, y: u.y, t: 0.9, time: 0.9, r: u.r, icon: u.icon, dead: true })
 
-/** Puts a creature back at its own end at once, keeping its health and everything else */
+/** Puts a creature back where it was cast at once, keeping its health and everything else */
 function respawn(m: Match, u: Unit) {
   m.fx.puffs.push({ x: u.x, y: u.y, t: 0.5 })
-  u.x = clamp(u.x, u.r, 360 - u.r)
-  u.y = u.side === 1 ? 465 : 75
+  u.x = u.home.x
+  u.y = u.home.y
   u.swing = 0
-  u.target = u.reel = null
+  u.fly = u.target = u.leave = null
   u.grab = []
   m.fx.puffs.push({ x: u.x, y: u.y, t: 0.4 })
 }
 
-// A creature that survives a hit is thrown straight away from whoever hit it, keeping its health and everything else.
-// One already rearing back to strike finishes its blow first, so small ones can't keep a giant from ever landing a hit
-function knock(m: Match, u: Unit, from: Point, far: number) {
-  if (u.hp <= 0) return fall(m, u)
+/** Throws a creature straight away from a point, breaking off its attack. Only Shockwave does this */
+function knock(u: Unit, from: Point, far: number) {
   if (u.decoy) return // planted in the ground
-  if (u.swing > 0) {
-    if (!u.reel || far > u.reel.far) u.reel = { from: { x: from.x, y: from.y }, far }
-    return
-  }
   const d = dist(u, from), a = d ? (u.x - from.x) / d : 0, b = d ? (u.y - from.y) / d : u.side
+  u.swing = 0
   fling(u, { x: clamp(u.x + a * far, u.r, 360 - u.r), y: clamp(u.y + b * far, 75, 465) }) // the arena's edge stops a throw
 }
 
@@ -590,7 +584,7 @@ function bury(m: Match) {
   for (const u of dead) {
     const { kind } = wizardOf(m, u.side), { passive, cards } = m.cfg.wizards[kind]
     if (passive.effect !== 'crumble' || u.decoy || u.name === cards[0].name) continue
-    m.units.push(unit(m, u.side, { ...cards[0], hp: passive.hp, armor: 0 }, { x: u.x, y: u.y }))
+    m.units.push({ ...unit(m, u.side, { ...cards[0], hp: passive.hp, armor: 0 }, { x: u.x, y: u.y }), home: u.home })
   }
 }
 
@@ -603,7 +597,7 @@ function rolling(m: Match, dt: number) {
       b.hit.push(u.id)
       m.fx.shake = Math.max(m.fx.shake, 0.3)
       m.fx.bursts.push({ x: u.x, y: u.y, t: 0.5, time: 0.5, r: 40 })
-      if (hurt(m, u, b.dmg, b.name)) knock(m, u, { x: b.x, y: b.y + b.side }, b.push)
+      if (hurt(m, u, b.dmg, b.name) && u.hp <= 0) fall(m, u)
     }
     return b.side === 1 ? b.y > -b.r : b.y < ARENA.h + b.r
   })
@@ -642,7 +636,7 @@ function reply(m: Match, u: Unit, o: Unit | Wizard) {
   if (a?.effect === 'loot' && !isUnit(o)) { earn(m, wizardOf(m, u.side), a.mana); sign(m, u) }
   if (!isUnit(o) || o.trait?.effect !== 'spikes' || u.hp <= 0) return
   sign(m, o)
-  if (hurt(m, u, o.trait.dmg, o.name) && u.hp <= 0) knock(m, u, o, 0)
+  if (hurt(m, u, o.trait.dmg, o.name) && u.hp <= 0) fall(m, u)
 }
 
 /** Counts down a creature's spells, and heals it if its wizard's passive does that */
@@ -679,7 +673,7 @@ function advance(m: Match, dt: number) {
       }
       continue
     }
-    if (u.swing > 0 || u.hp <= 0 || u.decoy || stuck(u)) continue
+    if (u.swing > 0 || u.leave !== null || u.hp <= 0 || u.decoy || stuck(u)) continue
     const pace = (u.walk * (u.spells.fast?.power ?? 1)) / (u.spells.slow?.power ?? 1)
     if (u.spells.fear) { // straight home
       u.target = null
@@ -711,14 +705,14 @@ function bite(m: Match, u: Unit, o: Unit | Wizard) {
   return pack + (w.effect === 'blood' && isUnit(o) && o.hp < o.max && o.armor <= 0 ? w.bonus : 0)
 }
 
-// First a creature rears back, then its blow lands. Blows that land together all count
+// First a creature rears back, then its blow lands, then it goes back to where it was cast. Blows that land together all count
 function fight(m: Match, dt: number) {
-  const { cfg, fx } = m
-  const struck = new Map<Unit | Wizard, Unit>(), landed: Unit[] = [], home: Unit[] = [], back: Unit[] = [], fighters = m.units.filter((u) => u.hp > 0 && !u.fly)
+  const { cfg, fx } = m, landed: Unit[] = [], fighters = m.units.filter((u) => u.hp > 0 && !u.fly)
+  for (const u of m.units) if (u.leave !== null) u.leave -= dt
   for (const u of fighters) {
     if (u.swing > 0) {
       if ((u.swing -= dt) <= 0) landed.push(u)
-    } else if (!u.decoy && !stuck(u) && !u.spells.fear && u.cd <= 0 && u.target && gap(u, u.target) <= 0) {
+    } else if (!u.decoy && u.leave === null && !stuck(u) && !u.spells.fear && u.cd <= 0 && u.target && gap(u, u.target) <= 0) {
       u.swing = windupTime(cfg, u.r)
       u.cd = u.wait
     }
@@ -731,32 +725,24 @@ function fight(m: Match, dt: number) {
       .slice(0, u.arms)
     u.grab = hit.map((o) => ({ x: o.x, y: o.y }))
     if (!hit.length) {
-      if ((isUnit(t) && t.fly) || t.hp <= 0) u.cd = 0.4 // someone else got there first, so it can go again soon
-      else {
-        statsOf(m, u.side).misses++
-        fx.losses.push({ x: u.x, y: u.y - u.r, t: 0.8, text: 'Miss', col: '#c9d4ee' })
-      }
+      if (isUnit(t)) { u.cd = 0.4; continue } // it died or respawned first, so this wasn't an attack and it can go again soon
+      statsOf(m, u.side).misses++
+      fx.losses.push({ x: u.x, y: u.y - u.r, t: 0.8, text: 'Miss', col: '#c9d4ee' })
     }
+    // One attack and it starts over, hit, blocked or dodged. Blows already on their way to it land first, or the quickest would never be hit back
+    u.leave = Math.max(cfg.linger, ...fighters.filter((o) => o.target === u && o.swing > 0).map((o) => o.swing))
     const heavy = u.r >= cfg.heavy
     for (const o of hit) {
       const d = dist(u, o) || 1, t = heavy ? 0.6 : 0.4
       fx.bursts.push({ x: o.x + ((u.x - o.x) / d) * o.r * 0.7, y: o.y + ((u.y - o.y) / d) * o.r * 0.7, t, time: t, r: heavy ? 46 : 24 })
-      const through = hurt(m, o, u.dmg + bite(m, u, o), u.name)
-      if (o === enemy) (through ? back : home).push(u) // one hit on a wizard and it starts over: respawned if it hurt, thrown if Shield stopped it
-      if (through) {
+      if (hurt(m, o, u.dmg + bite(m, u, o), u.name)) {
         reply(m, u, o)
-        if (!(struck.has(o) && struck.get(o)!.r >= u.r)) struck.set(o, u) // the biggest attacker decides the throw
+        if (isUnit(o) && o.hp <= 0) fall(m, o)
       }
+      if (u.trait?.effect === 'butt' && isUnit(o) && o.hp > 0) { o.swing = 0; o.cd = Math.max(o.cd, u.trait.daze); sign(m, u) }
       m.freeze = Math.max(m.freeze, heavy ? cfg.hitstop.heavy : cfg.hitstop.light)
       fx.shake = Math.max(fx.shake, heavy ? 0.6 : 0.12)
     }
   }
-  const throws = fighters.filter((u) => struck.has(u)).map((u) => {
-    const by = struck.get(u)!
-    return { u, from: { x: by.x, y: by.y }, far: pushDistance(cfg, by.r) * (by.trait?.effect === 'butt' ? by.trait.push : 1) }
-  })
-  for (const u of back) if (u.hp > 0) respawn(m, u)
-  for (const u of home) if (u.hp > 0) knock(m, u, { x: u.x, y: u.y - u.side }, 400)
-  for (const t of throws) if (!t.u.fly && !(t.u.hp > 0 && back.includes(t.u))) knock(m, t.u, t.from, t.far)
-  for (const u of fighters) if (u.reel && u.swing <= 0 && !u.fly && u.hp > 0) knock(m, u, u.reel.from, u.reel.far)
+  for (const u of m.units) if (u.hp > 0 && u.leave !== null && u.leave <= 0) respawn(m, u)
 }

@@ -52,6 +52,7 @@ function creature(m: Match, u: Unit): Info {
     icon: u.icon, title: u.name, side: u.side, health: { hp: u.hp, max: u.max, armor: u.armor },
     now: u.fly ? 'Thrown through the air'
       : u.decoy ? `Drawing enemies for ${secs(u.decoy.left)}`
+      : u.leave !== null ? 'Attacked, about to respawn'
       : u.swing > 0 ? `Winding up, strikes in ${secs(u.swing)}`
       : !t || !enemy ? 'Just arrived'
       : gap(u, t) <= 0 ? `Fighting ${enemy}, attacks again in ${secs(u.cd)}`

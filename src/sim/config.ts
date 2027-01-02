@@ -18,8 +18,8 @@ export type TraitRule =
   | { effect: 'fatten'; every: number; dmg: number; times: number }
   /** Grows back 1 armor at a time, up to what it came with */
   | { effect: 'shell'; every: number }
-  /** Throws what it hits this many times further */
-  | { effect: 'butt'; push: number }
+  /** Breaks off the attack of any creature it hits, and keeps it from attacking for this long */
+  | { effect: 'butt'; daze: number }
 export type TraitDef = { name: string; icon: string } & TraitRule
 
 export interface CardDef {
@@ -34,9 +34,9 @@ export interface CardDef {
   cost: number
   /** Walking speed, in arena units per second */
   walk: number
-  /** Radius. Also decides wind-up time and how far a blow throws its target */
+  /** Radius. Also decides wind-up time */
   size: number
-  /** Each point soaks up one whole hit, however hard, and the creature holds its ground instead of being thrown */
+  /** Each point soaks up one whole hit, however hard */
   armor: number
   /** Enemies hit per attack */
   arms: number
@@ -66,7 +66,7 @@ export type SpellRule =
   /** Lands on the enemy creature nearest your wizard */
   | { effect: 'meteor'; dmg: number; radius: number }
   /** Rolls straight ahead from your wizard over every enemy creature in the way */
-  | { effect: 'boulder'; dmg: number; roll: number; size: number; push: number }
+  | { effect: 'boulder'; dmg: number; roll: number; size: number }
   /** Your own kind of mana turns up at once */
   | { effect: 'bounty'; mana: number }
   /** Takes mana from the rival */
@@ -121,11 +121,11 @@ export interface Config {
   walk: { you: number; foe: number }
   /** Instant, and stays up for as long as it's held. Costs `drain` mana per second, and needs `start` mana to go up */
   shield: { drain: number; start: number }
-  /** A free knock on the nearest enemy creature or wizard within `reach`. Never throws what it hits. `every` is the time between swings */
+  /** A free knock on the nearest enemy creature or wizard within `reach`. Never moves what it hits. `every` is the time between swings */
   whack: { dmg: number; reach: number; every: number }
   /** What a wizard loses for every `every` seconds spent on the rival's half. Shield doesn't stop it */
   raid: { dmg: number; every: number }
-  /** Free shockwave that hurts nearby enemy creatures */
+  /** Free shockwave that hurts nearby enemy creatures, and the only thing that throws them back */
   blast: { radius: number; dmg: number; cooldown: number; windup: number; push: number }
   /** Seconds to cast a creature or spell, per mana it costs. A wizard can't walk or Shield until it's done */
   cast: { perMana: number }
@@ -137,8 +137,8 @@ export interface Config {
   sight: number
   /** Seconds a creature rears back before its blow lands = base + size * perSize */
   windup: { base: number; perSize: number }
-  /** How far a blow throws its target = base + (attacker size - 13) * perSize */
-  push: { base: number; perSize: number }
+  /** Shortest time a creature stays put after a blow before it respawns where it was cast, so the hit can be seen */
+  linger: number
   /** Seconds the fight holds still when a blow lands */
   hitstop: { light: number; heavy: number }
   /** Creatures this size or bigger look and land like a threat */
@@ -170,12 +170,12 @@ export const DEFAULT_CONFIG: Config = {
   attackGap: 12,
   sight: 110,
   windup: { base: 0.4, perSize: 0.028 },
-  push: { base: 20, perSize: 13 },
+  linger: 0.3,
   hitstop: { light: 0.07, heavy: 0.18 },
   heavy: 26,
   aiThink: 0.7,
   aiSpells: 0.3,
-  // Small creatures are quick and cheap but only nudge what they hit. Big ones are slow and throw it a long way
+  // Small creatures are quick and cheap. Big ones are slow, but every trip they make counts
   wizards: {
     Dinosaur: {
       icon: '🦕',
@@ -242,14 +242,14 @@ export const DEFAULT_CONFIG: Config = {
       spells: [
         { name: 'Hard Hats', icon: '⛑️', cost: 3, cooldown: 24, col: '#ffd60a', effect: 'armor', plates: 1 },
         { name: 'Earthquake', icon: '💢', cost: 4, cooldown: 30, col: '#d98b5f', effect: 'quake', time: 2.5 },
-        { name: 'Big Boulder', icon: '🎳', cost: 3, cooldown: 18, col: '#c2b8a8', effect: 'boulder', dmg: 3, roll: 150, size: 26, push: 140 },
+        { name: 'Big Boulder', icon: '🎳', cost: 3, cooldown: 18, col: '#c2b8a8', effect: 'boulder', dmg: 3, roll: 150, size: 26 },
         { name: 'Mother Lode', icon: '⛏️', cost: 1, cooldown: 40, col: '#7df0c8', effect: 'bounty', mana: 3 },
       ],
       cards: [
         //   name           icon  speed dmg hp cost walk size armor arms
         card('Pebble', '🪨', 4, 1, 3, 1, 25, 14, 1),
         card('Boulderback', '🐢', 3, 1.5, 5, 2, 18, 19, 2, 1, { name: 'Shell', icon: '🐚', effect: 'shell', every: 12 }),
-        card('Mountain Ram', '🐏', 3, 2.5, 8, 3, 30, 20, 0, 1, { name: 'Headbutt', icon: '💥', effect: 'butt', push: 2 }),
+        card('Mountain Ram', '🐏', 3, 2.5, 8, 3, 30, 20, 0, 1, { name: 'Headbutt', icon: '💥', effect: 'butt', daze: 2 }),
         card('Volcano', '🌋', 2, 5, 12, 7, 14, 33, 1, 2),
       ],
     },
@@ -261,7 +261,6 @@ export const WIZARDS = Object.keys(DEFAULT_CONFIG.wizards) as WizardName[]
 export const surpriseFor = (w: WizardName, rng = Math.random): WizardName => { const all = WIZARDS.filter((n) => n !== w); return all[Math.floor(rng() * all.length)] }
 
 export const windupTime = (c: Config, size: number) => c.windup.base + size * c.windup.perSize
-export const pushDistance = (c: Config, size: number) => c.push.base + (size - 13) * c.push.perSize
 /** Never quite 0, even for something free */
 export const castTime = (c: Config, cost: number) => Math.max(0.1, c.cast.perMana * cost)
 export const isDefault = (c: Config) => JSON.stringify(c) === JSON.stringify(DEFAULT_CONFIG)
