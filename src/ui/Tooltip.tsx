@@ -1,5 +1,6 @@
 import { type FocusEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useGame } from '../game/store'
 import { clamp } from '../sim/engine'
 import type { Description } from '../sim/describe'
 import './game/tooltip.css'
@@ -29,10 +30,10 @@ export function Bubble({ anchor, within, side = 'top', space = 8, id, children }
 }
 
 /**
- * Shows `content` beside its one child element on mouse hover and keyboard focus. Touch never opens it.
+ * Shows `content` beside its one child element on mouse hover and keyboard focus. Touch never opens it, and nothing does with tooltips off.
  * An ancestor with data-tips-within keeps it from spilling over its sides */
 export function Tip({ content, side, children }: { content: ReactNode; side?: TipSide; children: ReactNode }) {
-  const [anchor, setAnchor] = useState<{ at: Box; within?: Box } | null>(null)
+  const [over, setAnchor] = useState<{ at: Box; within?: Box } | null>(null), anchor = useGame((s) => s.tips) ? over : null
   const host = useRef<HTMLSpanElement>(null), timer = useRef(0), id = useId()
   const show = () => { const el = host.current?.firstElementChild; if (el) setAnchor({ at: el.getBoundingClientRect(), within: el.closest('[data-tips-within]')?.getBoundingClientRect() }) }
   const hide = () => { clearTimeout(timer.current); setAnchor(null) }

@@ -77,7 +77,7 @@ const HELPS = new Set<SpellEffect>(['tough', 'fast', 'frenzy', 'armor', 'grow'])
 export function pointless(m: Match, p: Wizard, s: SpellDef): string {
   if (HELPS.has(s.effect) && !army(m, p).length) return 'Needs a creature out'
   if (HARMS.has(s.effect) && !army(m, other(m, p)).length) return 'No enemy creatures out'
-  if (s.effect === 'steal' && other(m, p).mana < 1) return 'Your rival has no mana'
+  if (s.effect === 'steal' && other(m, p).mana < 1) return 'Rival has no mana'
   return ''
 }
 

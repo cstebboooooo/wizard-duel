@@ -189,7 +189,7 @@ export class Juice {
   /** A spell went off. Says what it did, and shows it happening to everything it touched */
   private landed(m: Match, { side, spell: s, from, to }: Match['fx']['casts'][number]) {
     const p = wizardOf(m, side), far = m[side === 1 ? 'foe' : 'you'], half = 270 - side * 95
-    this.banner = { title: `${s.icon} ${s.name}!`, sub: side === 1 ? briefSpell(s) : `Your rival's spell`, col: s.col, side, t: 1.7 }
+    this.banner = { title: `${s.icon} ${s.name}!`, sub: side === 1 ? briefSpell(s) : `Rival's spell`, col: s.col, side, t: 1.7 }
     this.spray(from, s.col, 30, 260, 4.5, 0.6); this.ring(from, 60, s.col, 0.5); this.ring(from, 90, s.col, 0.7, 0.08)
     if (s.effect !== 'meteor') to.forEach((u, i) => this.send(from, u, s.col, s.icon, Math.min(0.25, i * 0.04)))
     switch (s.effect) {

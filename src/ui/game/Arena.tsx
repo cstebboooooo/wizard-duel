@@ -24,13 +24,13 @@ export function Arena({ numbers }: { numbers: boolean }) {
     const measure = () => { box = canvas.getBoundingClientRect() }
 
     const frame = () => {
-      const m = session.match, { phase, showHitboxes } = useGame.getState(), now = performance.now(), passed = phase === 'paused' ? 0 : now - last
+      const m = session.match, { phase, showHitboxes, tips } = useGame.getState(), now = performance.now(), passed = phase === 'paused' ? 0 : now - last
       time += passed // idle animation holds still while paused
       last = now
       if (!m || !box.width) return
       const w = Math.round(box.width * Math.min(3, devicePixelRatio)), h = Math.round(w * (ARENA.h / ARENA.w))
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-      let found = pointer && phase !== 'over' ? pick(m, { x: (pointer.x - box.left) * (ARENA.w / box.width), y: (pointer.y - box.top) * (ARENA.h / box.height) }, time) : null
+      let found = tips && pointer && phase !== 'over' ? pick(m, { x: (pointer.x - box.left) * (ARENA.w / box.width), y: (pointer.y - box.top) * (ARENA.h / box.height) }, time) : null
       if (pointer && found !== thing && phase === 'playing' && now - pointer.t > IDLE) found = null
       if (found !== thing) { thing = found; setHover(thing && pointer && { thing, x: pointer.x, y: pointer.y }) }
       juice.update(m, Math.min(0.05, passed / 1000))

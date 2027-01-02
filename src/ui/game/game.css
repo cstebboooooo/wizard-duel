@@ -37,7 +37,9 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 button.g-slot { background: #2c4288; box-shadow: inset 0 0 0 1.5px #6f95ff; animation: g-join .25s ease-out }
 button.g-slot.first { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--gold) }
 .g-slot.first .g-fill { background: #ffd45466; transform: scaleY(var(--k)); transform-origin: bottom }
-button.g-slot:hover::after { content: '✕'; position: absolute; inset: 0; background: #0b0f18cc; color: #fff; font-size: 15px }
+.g-x { position: absolute; right: 0; top: 0; width: 15px; height: 15px; border-radius: 0 8px 0 7px; background: #d93a50; color: #fff; font: 800 10px/15px system-ui }
+@media (hover: hover) { button.g-slot:hover .g-x { inset: 0; width: auto; height: auto; border-radius: inherit; background: #d93a50e6; font-size: 16px; line-height: 32px } }
+.narrow .g-slot { width: 38px; height: 36px; line-height: 36px }
 @keyframes g-join { from { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.15) } }
 .g-count { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); padding: 0 6px; border-radius: 9px; background: #ffe08a; color: #2a1f00; font: 800 12px/18px system-ui }
 /* A flash the moment something can be used again */
@@ -82,7 +84,7 @@ button.g-card:not(.off, .casting)::after, button.g-power:not(.off)::after { cont
 .g-tool { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; font-size: 13px; white-space: nowrap }
 .g-tool svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
 .g-tuned { margin-left: auto; padding: 0 10px; border-radius: 13px; background: #ffd45426; box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); font: 700 12px/26px system-ui }
-@container side (max-width: 280px) { .g-tuned { display: inline-block; margin-left: 0 } }
+@container side (max-width: 280px) { .g-tools { gap: 4px } .g-tool { padding: 0 8px } .g-tuned { display: inline-block; margin-left: 0 } }
 
 /* ---- Narrow: field on top, controls under the thumbs ---- */
 .g-game.narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: calc(4px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left) }
@@ -158,7 +160,7 @@ button.g-card:not(.off, .casting)::after, button.g-power:not(.off)::after { cont
 
 /* Big monitors: everything a size up */
 @container side (min-width: 540px) and (min-height: 940px) { .g-side-body, .g-tools, .g-keys { zoom: 1.18 } }
-@container side (max-width: 460px) { .g-tip-host:nth-child(n+4) .g-tool span, .g-tools:has(.g-tuned) .g-tip-host:nth-child(n+3) .g-tool span { display: none } }
+@container side (max-width: 460px) { .g-tip-host:nth-child(n+3) .g-tool span { display: none } }
 @container side (max-width: 360px) { .g-tip-host:nth-child(n+2) .g-tool span { display: none } }
 @container side (max-height: 800px) {
   .wide .g-card { padding: 7px 10px } .wide .g-card-top { font-size: 30px; line-height: 34px } .wide .g-power { height: 78px } .wide .g-power b { font-size: 28px; line-height: 36px }
@@ -177,7 +179,10 @@ button.g-card:not(.off, .casting)::after, button.g-power:not(.off)::after { cont
 /* Beside the joystick there is less room for names */
 @container side (max-width: 340px) { .wide .g-stick ~ .g-tip-host .g-power { font-size: 10px } }
 @media (max-width: 374px) { .narrow .g-power { font-size: 11px; letter-spacing: -.3px } .narrow .g-power-name { gap: 2px } .narrow .g-card-name { letter-spacing: -.5px } }
-@media (hover: none) { .g-game button > kbd, .g-game .g-card-top kbd, .g-keys { display: none !important } }
+.g-tool-tips span, .g-tool-noTips span { display: none }
+.g-tool-noTips { opacity: .65 }
+/* Touch never opens a tooltip, so it needs no switch */
+@media (hover: none) { .g-game button > kbd, .g-game .g-card-top kbd, .g-keys, .g-tool-tips, .g-tool-noTips { display: none !important } }
 /* Phones on their side */
 @media (max-height: 520px) {
   .g-side { gap: 8px; padding-top: 8px; padding-bottom: 8px }

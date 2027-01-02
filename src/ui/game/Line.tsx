@@ -20,7 +20,7 @@ export function Casting({ who, kind }: { who: Who; kind: WizardName }) {
   )
 }
 
-/** Your cast in progress, then everything waiting its turn. Tap one to take it back */
+/** Your cast in progress, then everything waiting its turn. Tap one to unqueue it */
 export function Line({ kind }: { kind: WizardName }) {
   const config = useGame((s) => s.config), queue: Order[] = JSON.parse(useMatch((m) => JSON.stringify(m.you.queue), '[]'))
   // How close the first in line is to being affordable. Full while something else is still being cast
@@ -33,8 +33,8 @@ export function Line({ kind }: { kind: WizardName }) {
           if (i >= queue.length) return <span key={i} className="g-slot" />
           const item = itemOf(config, kind, queue[i])
           return (
-            <Press key={i} act={() => session.takeBack(i)} className={classes('g-slot full', i === 0 && 'first')} aria-label={`Take back ${item.name}, number ${i + 1} in line`} title={`${item.name}. Tap to take it back`}>
-              {i === 0 && <span className="g-fill" style={fill(saved)} />}{item.icon}
+            <Press key={i} act={() => session.takeBack(i)} className={classes('g-slot full', i === 0 && 'first')} aria-label={`Unqueue ${item.name}, number ${i + 1} in line`} title={`Unqueue ${item.name}`}>
+              {i === 0 && <span className="g-fill" style={fill(saved)} />}{item.icon}<i className="g-x" aria-hidden>✕</i>
             </Press>
           )
         })}

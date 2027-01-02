@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { prefs } from '../data/shelf'
 import { type Config, DEFAULT_CONFIG, type WizardName } from '../sim/config'
 import { type Cheats, type MatchStats, NO_CHEATS, type Order } from '../sim/types'
 
@@ -45,6 +46,8 @@ interface GameState {
   /** Game speed, 1 is normal */
   speed: number
   showHitboxes: boolean
+  /** Explain whatever the mouse is over. Remembered on this device */
+  tips: boolean
   lastResult: MatchResult | null
   /** The last button you used in the match, by click or key, and whether the game could do it */
   pressed: { what: Button; ok: boolean } | null
@@ -52,5 +55,11 @@ interface GameState {
 
 /** App state. Read it anywhere; change phase, config, cheats and speed only through `session` so the running match hears about it */
 export const useGame = create<GameState>(() => ({
-  phase: 'menu', panel: null, devOpen: false, hero: null, rival: null, rivalPick: null, menu: 'creatures', config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null, pressed: null,
+  phase: 'menu', panel: null, devOpen: false, hero: null, rival: null, rivalPick: null, menu: 'creatures', config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, tips: prefs.get<boolean>('tips') ?? true, lastResult: null, pressed: null,
 }))
+
+export function toggleTips() {
+  const tips = !useGame.getState().tips
+  useGame.setState({ tips })
+  prefs.set('tips', tips)
+}

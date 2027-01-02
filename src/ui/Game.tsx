@@ -23,7 +23,7 @@ export function Game() {
         <Side who="you" kind={hero}>
           <div className="g-powers">{touch && <Stick />}<Powers who="you" /></div>
         </Side>
-        {!touch && <p className="g-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>Space</kbd> pause</span><span><kbd>`</kbd> dev mode</span></p>}
+        {!touch && <p className="g-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>X</kbd> unqueue</span><span><kbd>Space</kbd> pause</span><span><kbd>T</kbd> tooltips</span><span><kbd>`</kbd> dev mode</span></p>}
       </div>
       <Arena numbers={false} />
       <div className="g-side foe" data-tips-within>

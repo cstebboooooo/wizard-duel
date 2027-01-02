@@ -24,7 +24,7 @@ export function Rules({ config: c }: { config: Config }) {
     ['Sight', <>Creatures head for the enemy wizard. If an enemy creature comes within {short(c.sight)}, they go for the nearest one instead.</>],
     ['Casting', <>
       Mana is paid up front. Summoning takes {secs(summonTime(c, cheap.cost))} for a {cheap.name} and {secs(summonTime(c, dear.cost))} for a {dear.name}.
-      You can walk, Shield and Shockwave while you cast, but only cast one thing at a time. Up to {QUEUE} more can wait in line, and each is paid for when its turn comes: if you’re short, it waits for the mana. Tap one in the line to take it back.
+      You can walk, Shield and Shockwave while you cast, but only cast one thing at a time. Up to {QUEUE} more can wait in line, and each is paid for when its turn comes: if you’re short, it waits for the mana. Press the ✕ on one to unqueue it.
     </>],
     ['Spells', <>A spell only touches creatures that are out when its cast ends. If there are none left for it to work on by then, you get the mana back.</>],
     ['Both sides', <>
