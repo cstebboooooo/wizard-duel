@@ -119,12 +119,16 @@ export interface Config {
   startMana: { you: number; foe: number }
   /** Wizard walking speed */
   walk: { you: number; foe: number }
-  /** Free, and instant so it can answer a wind-up */
-  shield: { time: number; cooldown: number }
+  /** Instant, and stays up for as long as it's held. Costs `drain` mana per second, and needs `start` mana to go up */
+  shield: { drain: number; start: number }
+  /** A free knock on the nearest enemy creature or wizard within `reach`. Never throws what it hits. `every` is the time between swings */
+  whack: { dmg: number; reach: number; every: number }
+  /** What a wizard loses for every `every` seconds spent on the rival's half. Shield doesn't stop it */
+  raid: { dmg: number; every: number }
   /** Free shockwave that hurts nearby enemy creatures */
   blast: { radius: number; dmg: number; cooldown: number; windup: number; push: number }
-  /** Seconds to cast. A wizard casts one thing at a time but can keep walking */
-  cast: { summon: number; perMana: number; spell: number }
+  /** Seconds to cast a creature or spell, per mana it costs. A wizard can't walk or Shield until it's done */
+  cast: { perMana: number }
   /** Gap a swing can still cross when it lands. Anyone further away by then has dodged it */
   reach: number
   /** Seconds between attacks = this / attack speed. Raise it to slow all fights down */
@@ -157,9 +161,11 @@ export const DEFAULT_CONFIG: Config = {
   wizardHp: 15,
   startMana: { you: 3, foe: 2 },
   walk: { you: 135, foe: 84 },
-  shield: { time: 3, cooldown: 16 },
+  shield: { drain: 1, start: 0.25 },
+  whack: { dmg: 1, reach: 30, every: 0.8 },
+  raid: { dmg: 0.5, every: 1 },
   blast: { radius: 75, dmg: 1, cooldown: 24, windup: 0.6, push: 400 },
-  cast: { summon: 0.9, perMana: 0.3, spell: 1.6 },
+  cast: { perMana: 0.5 },
   reach: 25,
   attackGap: 12,
   sight: 110,
@@ -184,10 +190,10 @@ export const DEFAULT_CONFIG: Config = {
       ],
       cards: [
         //   name            icon  speed dmg  hp cost walk size armor arms trait
-        card('Stegosaurus', '🦎', 4, 0.5, 4, 1, 30, 14, 0, 1, { name: 'Spiky', icon: '🌵', effect: 'spikes', dmg: 0.5 }),
-        card('Ankylosaurus', '🐊', 2.5, 3, 8, 3, 24, 21, 1),
-        card('Mammoth', '🦣', 2, 2, 13, 3, 18, 26),
-        card('T-Rex', '🦖', 2, 6, 12, 6, 17, 31, 1, 1, { name: 'Feast', icon: '🍖', effect: 'feast', heal: 2 }),
+        card('Stegosaurus', '🦎', 4, 0.5, 5, 1, 30, 14, 0, 1, { name: 'Spiky', icon: '🌵', effect: 'spikes', dmg: 0.5 }),
+        card('Ankylosaurus', '🐊', 2.5, 3, 10, 3, 24, 21, 1),
+        card('Mammoth', '🦣', 2, 2, 16, 3, 18, 26),
+        card('T-Rex', '🦖', 2, 6, 15, 6, 17, 31, 1, 1, { name: 'Feast', icon: '🍖', effect: 'feast', heal: 2 }),
       ],
     },
     Shark: {
@@ -256,5 +262,6 @@ export const surpriseFor = (w: WizardName, rng = Math.random): WizardName => { c
 
 export const windupTime = (c: Config, size: number) => c.windup.base + size * c.windup.perSize
 export const pushDistance = (c: Config, size: number) => c.push.base + (size - 13) * c.push.perSize
-export const summonTime = (c: Config, cost: number) => c.cast.summon + c.cast.perMana * cost
+/** Never quite 0, even for something free */
+export const castTime = (c: Config, cost: number) => Math.max(0.1, c.cast.perMana * cost)
 export const isDefault = (c: Config) => JSON.stringify(c) === JSON.stringify(DEFAULT_CONFIG)

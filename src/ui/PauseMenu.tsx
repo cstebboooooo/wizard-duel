@@ -56,7 +56,8 @@ function Controls({ hero }: { hero: WizardName }) {
   const keys: [string[], string][] = [
     [['W', 'A', 'S', 'D'], 'Walk, or use the arrows'],
     [cards.map((_, i) => String(i + 1)), 'Summon'],
-    [['Q'], 'Shield'],
+    [['Q'], 'Shield, while held'],
+    [['C'], 'Whack'],
     [['E'], 'Shockwave'],
     [spells.map((_, i) => String(i + 5)), 'Cast a spell'],
     [['R'], 'Creatures or spells'],

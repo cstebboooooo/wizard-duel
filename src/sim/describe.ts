@@ -1,5 +1,5 @@
 // Plain-language descriptions of everything in the game, written from the live numbers so they never go stale
-import { type CardDef, type Config, type PassiveDef, pushDistance, type SpellDef, type SpellEffect, type TraitDef, summonTime, windupTime, type WizardName } from './config'
+import { type CardDef, type Config, type PassiveDef, pushDistance, type SpellDef, type SpellEffect, type TraitDef, castTime, windupTime, type WizardName } from './config'
 import { ARENA } from './engine'
 
 export interface Fact { label: string; value: string; /** What the number means in play */ hint?: string }
@@ -41,7 +41,7 @@ export function describeCard(c: Config, card: CardDef): Description {
       { label: 'Wind-up', value: secs(windupTime(c, card.size)), hint: 'The window to step away or Shield' },
       { label: 'Walking speed', value: plain(card.walk) },
       { label: 'Throws enemies', value: plain(Math.max(0, pushDistance(c, card.size)) * (card.trait?.effect === 'butt' ? card.trait.push : 1)), hint: `The arena is ${ARENA.w} wide` },
-      { label: 'Time to summon', value: secs(summonTime(c, card.cost)) },
+      { label: 'Time to summon', value: secs(castTime(c, card.cost)) },
     ],
   }
 }
@@ -102,7 +102,7 @@ export function describeSpell(c: Config, who: WizardName, s: SpellDef): Descript
   })()
   return {
     icon: s.icon, title: s.name, cost: s.cost, summary,
-    facts: [...facts, { label: 'Cooldown', value: secs(s.cooldown) }, { label: 'Time to cast', value: secs(c.cast.spell), hint: 'Only what is out when the cast ends is affected' }],
+    facts: [...facts, { label: 'Cooldown', value: secs(s.cooldown) }, { label: 'Time to cast', value: secs(castTime(c, s.cost)), hint: 'Only what is out when the cast ends is affected' }],
   }
 }
 
@@ -120,8 +120,18 @@ export const describePassive = (c: Config, who: WizardName): Description => {
 }
 
 export const describeShield = (c: Config): Description => ({
-  icon: '🔮', title: 'Shield', summary: 'Blocks all damage to the wizard. Instant, so use it when something rears back to strike.',
-  facts: [{ label: 'Lasts', value: secs(c.shield.time) }, { label: 'Cooldown', value: secs(c.shield.cooldown) }, { label: 'Mana', value: 'Free' }],
+  icon: '🔮', title: 'Shield', summary: 'Hold it to block every attack on the wizard, for as long as the mana lasts. Instant, so raise it when something rears back to strike.',
+  facts: [{ label: 'Mana', value: `${+c.shield.drain.toFixed(2)} per second held` }, { label: 'Cooldown', value: 'None' }],
+})
+
+export const describeWhack = (c: Config): Description => ({
+  icon: '🪄', title: 'Whack', summary: 'Hits the nearest enemy creature or the rival wizard, without pushing them back. Hold it to keep swinging.',
+  facts: [
+    { label: 'Damage', value: plain(c.whack.dmg) },
+    { label: 'Reach', value: plain(c.whack.reach) },
+    { label: 'Time between swings', value: secs(c.whack.every) },
+    { label: 'Mana', value: 'Free' },
+  ],
 })
 
 export const describeBlast = (c: Config): Description => ({

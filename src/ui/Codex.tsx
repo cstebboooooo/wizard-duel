@@ -2,7 +2,7 @@ import { type KeyboardEvent, useState } from 'react'
 import { session } from '../game/session'
 import { useGame } from '../game/store'
 import { type Config, type WizardName, WIZARDS } from '../sim/config'
-import { describeBlast, describeCard, describeMana, describePassive, describeShield, describeSpell } from '../sim/describe'
+import { describeBlast, describeCard, describeMana, describePassive, describeShield, describeSpell, describeWhack } from '../sim/describe'
 import { CompareTable } from './menu/CompareTable'
 import './menu/menu.css'
 import { Rules } from './menu/Rules'
@@ -56,7 +56,7 @@ export function Codex() {
 function Page({ tab, config }: { tab: Tab; config: Config }) {
   if (tab === 'compare') return <CompareTable config={config} />
   if (tab === 'rules') return <Rules config={config} />
-  if (tab === 'both') return <Entries title="Free, and ready again after a cooldown" list={[describeShield(config), describeBlast(config)]} />
+  if (tab === 'both') return <Entries title="What every wizard can do" list={[describeShield(config), describeWhack(config), describeBlast(config)]} />
   return (
     <>
       <Entries title="Creatures" list={config.wizards[tab].cards.map((c) => describeCard(config, c))} />

@@ -1,9 +1,9 @@
 // One check per spell, passive and way of gathering mana
 import { expect, test } from 'vitest'
-import { DEFAULT_CONFIG, type SpellEffect, WIZARDS, type WizardName } from '../src/sim/config'
-import { cast, createMatch, order, pointless, spawn, step } from '../src/sim/engine'
+import { castTime, DEFAULT_CONFIG, type SpellEffect, WIZARDS, type WizardName } from '../src/sim/config'
+import { cast, createMatch, order, pointless, spawn, step, whack } from '../src/sim/engine'
 import { mulberry32 } from '../src/sim/rng'
-import { type Match, NO_CHEATS, spellIndex, spellOrder, type Unit } from '../src/sim/types'
+import { type Held, type Match, NO_CHEATS, spellIndex, spellOrder, type Unit } from '../src/sim/types'
 
 const IDLE = { ...NO_CHEATS, idleFoe: true }
 function duel(hero: WizardName, rival: WizardName = 'Shark') {
@@ -12,12 +12,12 @@ function duel(hero: WizardName, rival: WizardName = 'Shark') {
   m.you.mana = 10
   return m
 }
-const run = (m: Match, seconds: number, move?: { x: number; y: number }) => { for (let t = 0; t < seconds; t += 1 / 60) step(m, 1 / 60, move) }
+const run = (m: Match, seconds: number, move?: Held) => { for (let t = 0; t < seconds; t += 1 / 60) step(m, 1 / 60, move) }
 /** Casts whichever spell has this effect and waits for it to go off */
 function use(m: Match, effect: SpellEffect) {
   const i = DEFAULT_CONFIG.wizards[m.you.kind].spells.findIndex((s) => s.effect === effect)
   const ok = cast(m, m.you, i)
-  run(m, DEFAULT_CONFIG.cast.spell + 0.05)
+  run(m, castTime(DEFAULT_CONFIG, DEFAULT_CONFIG.wizards[m.you.kind].spells[i].cost) + 0.05)
   return ok
 }
 const mine = (m: Match, i = 2, at = { x: 180, y: 380 }) => spawn(m, 1, m.you.kind, i, at)
@@ -220,4 +220,84 @@ test('crops can only be picked while ripe, and rocks are mined by standing still
   expect([o.stats.you.manaGathered, o.shards[0].value]).toEqual([1, 1])
   run(o, 1.8)
   expect(o.shards).toEqual([])
+})
+
+const HOLD: Held = { x: 0, y: 0, shield: true }
+/** A rival fish about to land its blow on you */
+function bitten() {
+  const m = duel('Dinosaur'), fish = theirs(m, 0, { x: m.you.x, y: m.you.y - 35 })
+  return { m, fish }
+}
+
+test('a shield lasts as long as it is held, costs mana by the second and blocks attacks', () => {
+  const { m, fish } = bitten()
+  run(m, 2, HOLD)
+  expect(m.you.hp).toBe(m.you.maxHp)
+  expect(m.stats.you.hitsShielded).toBe(1)
+  expect(fish.fly ?? fish.y < 300).toBeTruthy() // thrown back, as before
+  expect(m.you.mana).toBeCloseTo(8.1, 0)
+  run(m, 0.1)
+  expect(m.you.shield).toBe(0)
+  run(m, 9, HOLD)
+  expect(m.you.shield).toBe(0) // ran dry
+  expect(m.stats.you.shields).toBe(2)
+})
+
+test('a creature that hurts a wizard respawns at its own end, with the health it had', () => {
+  const { m, fish } = bitten()
+  fish.hp = 3
+  for (let i = 0; i < 120 && m.you.hp === m.you.maxHp; i++) step(m, 1 / 60)
+  expect(m.you.hp).toBe(m.you.maxHp - 1)
+  expect([fish.y, fish.hp, fish.fly]).toEqual([75, 3, null])
+})
+
+test('a whack takes one health and moves nothing', () => {
+  const m = duel('Dinosaur'), octopus = theirs(m, 2, { x: m.you.x, y: m.you.y - 60 })
+  const at = { x: octopus.x, y: octopus.y }
+  expect(whack(m, m.you)).toBe(true)
+  expect({ x: octopus.x, y: octopus.y, hp: octopus.hp, fly: octopus.fly }).toEqual({ ...at, hp: 9, fly: null })
+  expect(whack(m, m.you)).toBe(false) // still swinging
+  octopus.hp = 1
+  run(m, 1, { x: 0, y: 0, whack: true })
+  expect(m.units).toEqual([])
+  expect(m.stats.you.byCard.Whack.kills).toBe(1)
+})
+
+test('on enemy ground you can take mana and whack the wizard, but lose health every second, shield or not', () => {
+  const m = duel('Dinosaur', 'Dinosaur'), { you, foe } = m
+  foe.mana = you.mana = 0
+  foe.x = 300
+  run(m, 2.5, { x: 0, y: -1 })
+  expect(you.y).toBeLessThan(200)
+  const lost = you.maxHp - you.hp
+  expect(lost).toBe(0.5)
+  m.shards.push({ id: 900, side: -1, style: 'fossil', x: you.x, y: you.y, value: 3, age: 20 })
+  run(m, 0.1)
+  expect(Math.floor(you.mana)).toBe(3)
+  expect(m.shards).toEqual([])
+  run(m, 2, HOLD)
+  expect(you.maxHp - you.hp).toBe(1.5)
+  foe.x = 220
+  whack(m, you)
+  expect(foe.hp).toBe(foe.maxHp - 1)
+  you.y = 400
+  run(m, 3)
+  expect(you.maxHp - you.hp).toBe(1.5)
+})
+
+test('casting takes time by cost, and roots the wizard with no shield', () => {
+  const m = duel('Dinosaur')
+  expect([1, 3, 6].map((c) => castTime(DEFAULT_CONFIG, c))).toEqual([0.5, 1.5, 3])
+  order(m, m.you, 2)
+  const at = { x: m.you.x, y: m.you.y }
+  run(m, 1.4, { x: 1, y: 0, shield: true })
+  expect({ x: m.you.x, y: m.you.y, shield: m.you.shield }).toEqual({ ...at, shield: 0 })
+  run(m, 0.2, { x: 1, y: 0, shield: true })
+  expect(m.units).toHaveLength(1)
+  expect(m.you.x).toBeGreaterThan(at.x)
+  expect(m.you.shield).toBeGreaterThan(0)
+  order(m, m.you, 0) // waits for the shield to come down
+  expect([m.you.casting, m.you.queue]).toEqual([null, [0]])
+  run(m, 0.1)
+  expect(m.you.casting?.what).toBe(0)
 })

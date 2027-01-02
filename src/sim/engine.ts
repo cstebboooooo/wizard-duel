@@ -1,6 +1,6 @@
 // The rules of the duel. No DOM, no drawing, no globals: everything hangs off a Match, so it can run headless too.
-import { type CardDef, type Config, pushDistance, type SpellDef, type SpellEffect, summonTime, surpriseFor, windupTime, type WizardName } from './config'
-import { type CardStats, type Cheats, type Match, NO_CHEATS, type Order, type Point, type Shard, type Side, type SideStats, spellIndex, type Unit, type Wizard } from './types'
+import { type CardDef, type Config, pushDistance, type SpellDef, type SpellEffect, castTime, surpriseFor, windupTime, type WizardName } from './config'
+import { type CardStats, type Cheats, type Held, type Match, NO_CHEATS, type Order, type Point, type Shard, type Side, type SideStats, spellIndex, type Unit, type Wizard } from './types'
 
 export const ARENA = { w: 360, h: 540 }
 
@@ -23,8 +23,8 @@ const emptyStats = (): SideStats => ({
 function wizard(cfg: Config, kind: WizardName, side: Side, mana: number, auto: boolean): Wizard {
   return {
     kind, side, auto, r: 22, x: 180, y: side === 1 ? 440 : 100, hp: cfg.wizardHp, maxHp: cfg.wizardHp, mana,
-    shield: 0, casting: null, queue: [], blastIn: 0, hurtT: 0, cd: { shield: 0, blast: 0, spells: cfg.wizards[kind].spells.map(() => 0) }, shardIn: 2,
-    ai: { think: 0, want: null },
+    shield: 0, casting: null, queue: [], blastIn: 0, hurtT: 0, raidT: 0, cd: { whack: 0, blast: 0, spells: cfg.wizards[kind].spells.map(() => 0) }, shardIn: 2,
+    ai: { think: 0, want: null, guard: false },
   }
 }
 
@@ -36,7 +36,7 @@ export function createMatch(cfg: Config, hero: WizardName, { rng = Math.random, 
     you: wizard(cfg, hero, 1, cfg.startMana.you, autoYou),
     foe: wizard(cfg, rival, -1, cfg.startMana.foe, true),
     units: [], shards: [], rollers: [], winner: null, clock: 0, freeze: 0,
-    fx: { puffs: [], rings: [], bursts: [], losses: [], casts: [], flash: null, shake: 0 },
+    fx: { puffs: [], rings: [], bursts: [], swats: [], losses: [], casts: [], flash: null, shake: 0 },
     stats: { you: emptyStats(), foe: emptyStats(), timeline: [] },
     nextId: 1,
   }
@@ -65,10 +65,10 @@ function begin(m: Match, p: Wizard, cost: number, casting: Wizard['casting']) {
 
 export function summon(m: Match, p: Wizard, index: number): boolean {
   const c = defOf(m, p).cards[index]
-  if (!c || m.winner || p.casting || p.mana < c.cost) return false
+  if (!c || m.winner || p.casting || p.shield > 0 || p.mana < c.cost) return false
   const r = c.size, y = p.y - p.side * (p.r + r)
   const at = { x: clamp(p.x + m.rng() * 30 - 15, r, 360 - r), y: p.side === 1 ? Math.max(y, 270 + r) : Math.min(y, 270 - r) }
-  return begin(m, p, c.cost, { what: index, at, r, icon: c.icon, col: p.side === 1 ? '#9db8ff' : '#ff8d99', t: 0, time: summonTime(m.cfg, c.cost) })
+  return begin(m, p, c.cost, { what: index, at, r, icon: c.icon, col: p.side === 1 ? '#9db8ff' : '#ff8d99', t: 0, time: castTime(m.cfg, c.cost) })
 }
 
 const HELPS = new Set<SpellEffect>(['tough', 'fast', 'frenzy', 'armor', 'grow']), HARMS = new Set<SpellEffect>(['slow', 'fear', 'whirl', 'quake', 'meteor'])
@@ -91,8 +91,8 @@ export function reached(m: Match, p: Wizard, s: SpellDef): Unit[] {
 
 export function cast(m: Match, p: Wizard, index: number): boolean {
   const s = defOf(m, p).spells[index]
-  if (!s || m.winner || p.casting || p.mana < s.cost || p.cd.spells[index] > 0 || pointless(m, p, s)) return false
-  return begin(m, p, s.cost, { what: `s${index}`, r: 34, icon: s.icon, col: s.col, t: 0, time: m.cfg.cast.spell })
+  if (!s || m.winner || p.casting || p.shield > 0 || p.mana < s.cost || p.cd.spells[index] > 0 || pointless(m, p, s)) return false
+  return begin(m, p, s.cost, { what: `s${index}`, r: 34, icon: s.icon, col: s.col, t: 0, time: castTime(m.cfg, s.cost) })
 }
 const use = (m: Match, p: Wizard, what: Order) => (typeof what === 'number' ? summon(m, p, what) : cast(m, p, spellIndex(what)))
 
@@ -215,18 +215,56 @@ export function order(m: Match, p: Wizard, what: Order): string {
   return why
 }
 
-/** Starts the next thing in line once there's mana for it. A spell with nothing to work on by then is dropped */
+/** Starts the next thing in line once there's mana for it and the shield is down. A spell with nothing to work on by then is dropped */
 function serve(m: Match, p: Wizard) {
-  if (p.casting || !p.queue.length || p.mana < costOf(m, p, p.queue[0])) return
+  if (p.casting || p.shield > 0 || !p.queue.length || p.mana < costOf(m, p, p.queue[0])) return
   use(m, p, p.queue.shift()!)
 }
 
-export function shield(m: Match, p: Wizard): boolean {
-  if (m.winner || p.cd.shield > 0) return false
-  p.shield = m.cfg.shield.time
-  p.cd.shield = m.cfg.shield.cooldown
-  statsOf(m, p.side).shields++
+/** Whether there's enough mana to put a shield up */
+export const canShield = (m: Match, p: Wizard) => p.mana >= m.cfg.shield.start
+
+/** Keeps a shield up while it's held, there's mana for it and nothing is being cast. Runs every step */
+function hold(m: Match, p: Wizard, held: boolean, dt: number) {
+  const cost = m.cfg.shield.drain * dt, stats = statsOf(m, p.side), up = p.shield > 0
+  // Needing more to start than to go on means an empty wizard can't live off the trickle
+  if (!held || p.casting || p.mana < cost || !(up || canShield(m, p))) return void (p.shield = 0)
+  if (!up) stats.shields++
+  p.shield += dt
+  p.mana -= cost
+  stats.manaSpent += cost
+}
+
+/** What a whack would hit: the nearest enemy creature or wizard within reach */
+function inReach(m: Match, p: Wizard): Unit | Wizard | undefined {
+  const near = [...m.units.filter((u) => u.side !== p.side && u.hp > 0 && !u.fly), other(m, p)].filter((o) => gap(o, p) <= m.cfg.whack.reach)
+  return near.length ? near.reduce((a, b) => (gap(b, p) < gap(a, p) ? b : a)) : undefined
+}
+
+/** A swing of the staff. Hurts one thing and leaves it where it stands. False while the last swing is still going */
+export function whack(m: Match, p: Wizard): boolean {
+  if (m.winner || p.cd.whack > 0) return false
+  const o = inReach(m, p), a = o ? Math.atan2(o.y - p.y, o.x - p.x) : (-p.side * Math.PI) / 2
+  p.cd.whack = m.cfg.whack.every
+  m.fx.swats.push({ side: p.side, a, t: SWAT, hit: !!o })
+  if (!o) return true
+  m.fx.bursts.push({ x: o.x - Math.cos(a) * o.r * 0.7, y: o.y - Math.sin(a) * o.r * 0.7, t: 0.4, time: 0.4, r: 24 })
+  m.fx.shake = Math.max(m.fx.shake, 0.12)
+  if (hurt(m, o, m.cfg.whack.dmg, 'Whack') && isUnit(o) && o.hp <= 0) fall(m, o)
   return true
+}
+/** Seconds a swing stays on show */
+export const SWAT = 0.28
+
+/** Which wizards are on the rival's half */
+export const raiding = (p: Wizard) => (p.side === 1 ? p.y < ARENA.h / 2 : p.y > ARENA.h / 2)
+
+/** Enemy ground wears a wizard down. Leaving doesn't wind the timer back, so darting in and out isn't free */
+function trespass(m: Match, p: Wizard, dt: number) {
+  const { dmg, every } = m.cfg.raid
+  if (!raiding(p) || (p.raidT += dt) < every) return
+  p.raidT = 0
+  if (dmg > 0) hurt(m, p, dmg, 'Enemy ground', true)
 }
 
 export function blast(m: Match, p: Wizard): boolean {
@@ -245,10 +283,10 @@ function release(m: Match, p: Wizard) {
     if (u.side !== p.side && u.hp > 0 && !u.fly && dist(u, p) - u.r <= b.radius && hurt(m, u, b.dmg, 'Shockwave')) knock(m, u, p, b.push)
 }
 
-/** Returns whether any damage got through */
-function hurt(m: Match, o: Unit | Wizard, dmg: number, by: string): boolean {
+/** Returns whether any damage got through. `pierce` goes through a shield */
+function hurt(m: Match, o: Unit | Wizard, dmg: number, by: string, pierce = false): boolean {
   const own = statsOf(m, o.side), enemy: Side = o.side === 1 ? -1 : 1
-  if (!isUnit(o) && o.shield > 0) {
+  if (!isUnit(o) && o.shield > 0 && !pierce) {
     own.hitsShielded++
     m.fx.rings.push({ x: o.x, y: o.y, t: 0.3, side: o.side })
     return false
@@ -300,10 +338,23 @@ function fling(u: Unit, to: Point) {
   u.fly = { x: u.x, y: u.y, t: 0, far, time: flightTime(far), tx: to.x, ty: to.y }
 }
 
+const fall = (m: Match, u: Unit) => void m.fx.bursts.push({ x: u.x, y: u.y, t: 0.9, time: 0.9, r: u.r, icon: u.icon, dead: true })
+
+/** Puts a creature back at its own end at once, keeping its health and everything else */
+function respawn(m: Match, u: Unit) {
+  m.fx.puffs.push({ x: u.x, y: u.y, t: 0.5 })
+  u.x = clamp(u.x, u.r, 360 - u.r)
+  u.y = u.side === 1 ? 465 : 75
+  u.swing = 0
+  u.target = u.reel = null
+  u.grab = []
+  m.fx.puffs.push({ x: u.x, y: u.y, t: 0.4 })
+}
+
 // A creature that survives a hit is thrown straight away from whoever hit it, keeping its health and everything else.
 // One already rearing back to strike finishes its blow first, so small ones can't keep a giant from ever landing a hit
 function knock(m: Match, u: Unit, from: Point, far: number) {
-  if (u.hp <= 0) return void m.fx.bursts.push({ x: u.x, y: u.y, t: 0.9, time: 0.9, r: u.r, icon: u.icon, dead: true })
+  if (u.hp <= 0) return fall(m, u)
   if (u.decoy) return // planted in the ground
   if (u.swing > 0) {
     if (!u.reel || far > u.reel.far) u.reel = { from: { x: from.x, y: from.y }, far }
@@ -353,9 +404,11 @@ function placeShards(m: Match, p: Wizard, mana: number, gift = false) {
 function gather(m: Match, p: Wizard, dt: number) {
   const g = defOf(m, p).gather
   if ((p.shardIn -= dt) <= 0) spawnShards(m, p)
-  const take = (s: Shard, value: number) => {
+  /** Either wizard can take what lies here. The owner comes first */
+  const taker = (s: Shard) => [p, other(m, p)].find((w) => w.mana < m.cfg.manaCap && dist(s, w) <= m.cfg.pickup)
+  const take = (p: Wizard, s: Shard, value: number) => {
     statsOf(m, p.side).manaGathered += Math.min(value, m.cfg.manaCap - p.mana)
-    p.mana += value
+    p.mana = Math.min(m.cfg.manaCap, p.mana + value)
     m.fx.puffs.push({ x: s.x, y: s.y - 14, t: 0.6, icon: '+' + value, size: 18 })
   }
   m.shards = m.shards.filter((s) => {
@@ -375,11 +428,12 @@ function gather(m: Match, p: Wizard, dt: number) {
       m.fx.puffs.push({ x: s.x, y: s.y, t: 0.6, icon: '🥀', size: 20 })
       return false
     }
-    if (p.mana >= m.cfg.manaCap || dist(s, p) > m.cfg.pickup || (g.style === 'crop' && s.age < g.ripe)) return true
-    if (g.style !== 'ore') return void take(s, s.value)
+    const w = taker(s)
+    if (!w || (g.style === 'crop' && s.age < g.ripe)) return true
+    if (g.style !== 'ore') return void take(w, s, s.value)
     if ((s.dug = (s.dug ?? 0) + dt) < g.dig) return true
     s.dug = 0
-    take(s, 1)
+    take(w, s, 1)
     return --s.value > 0
   })
 }
@@ -400,6 +454,19 @@ function forage(m: Match, p: Wizard, speed: number, short: number): Point | null
   return near(mine.filter((s) => s.value >= g.top || (short > 0 && s.value >= short) || m.units.some((u) => u.side !== p.side && dist(u, s) < u.r + 55)))
 }
 
+/** One of the rival's shards worth a quick dash over the line, if the computer is healthy, short of mana and the coast is clear */
+function loot(m: Match, p: Wizard, speed: number, short: number): Point | undefined {
+  const g = defOf(m, other(m, p)).gather, { dmg, every } = m.cfg.raid
+  if (short <= 0 || p.hp < p.maxHp * 0.4) return
+  return m.shards
+    .filter((s) => {
+      if (s.side === p.side || s.vx || (g.style === 'crop' && s.age < g.ripe) || dist(p, s) > 200) return false
+      const deep = Math.abs(s.y - ARENA.h / 2), toll = (((deep * 2) / speed + (g.style === 'ore' ? g.dig * s.value : 0)) / every) * dmg
+      return toll <= s.value * 0.6 && !m.units.some((u) => u.side !== p.side && u.hp > 0 && dist(u, s) < 90)
+    })
+    .sort((a, b) => dist(p, a) - dist(p, b))[0]
+}
+
 /** Whether the computer would bother with a spell right now */
 function worth(m: Match, p: Wizard, i: number): boolean {
   const s = defOf(m, p).spells[i], mine = army(m, p), theirs = army(m, other(m, p))
@@ -418,7 +485,8 @@ function worth(m: Match, p: Wizard, i: number): boolean {
 
 function autoplay(m: Match, p: Wizard, dt: number) {
   const speed = m.cfg.walk.foe, { ai } = p
-  const goal = forage(m, p, speed, ai.want === null ? 0 : costOf(m, p, ai.want) - p.mana)
+  const short = ai.want === null ? 0 : costOf(m, p, ai.want) - p.mana
+  const goal = forage(m, p, speed, short) ?? loot(m, p, speed, short) ?? (raiding(p) ? { x: p.x, y: ARENA.h / 2 + p.side * 60 } : null)
   if (goal) {
     const d = dist(p, goal) || 1
     if (d > 6) walk(p, (goal.x - p.x) / d, (goal.y - p.y) / d, speed, dt)
@@ -427,7 +495,10 @@ function autoplay(m: Match, p: Wizard, dt: number) {
   if (ai.think < m.cfg.aiThink) return
   ai.think = 0
   const danger = m.units.filter((u) => u.side !== p.side && u.hp > 0).map((u) => gap(u, p))
-  if (danger.some((d) => d < 40) && !blast(m, p) && danger.some((d) => d < 10)) shield(m, p)
+  if (danger.some((d) => d < 40)) blast(m, p)
+  // Holds its shield up until the next decision if a blow worth stopping is on its way
+  ai.guard = m.units.some((u) => u.side !== p.side && u.swing > 0 && u.dmg >= 1 && u.target === p && gap(u, p) <= m.cfg.reach)
+  if (inReach(m, p)) whack(m, p)
   // Gives up on a spell once it's no longer worth casting
   if (typeof ai.want === 'string' && !worth(m, p, spellIndex(ai.want))) ai.want = null
   if (p.casting) return
@@ -439,10 +510,12 @@ function autoplay(m: Match, p: Wizard, dt: number) {
 }
 
 // ---- Each moment of play ----
+/** A wizard stands still while it casts */
 function walk(p: Wizard, a: number, b: number, speed: number, dt: number) {
+  if (p.casting) return
   const l = Math.max(1, Math.hypot(a, b))
   p.x = clamp(p.x + (a / l) * speed * dt, 22, 338)
-  p.y = p.side === 1 ? clamp(p.y + (b / l) * speed * dt, 312, 495) : clamp(p.y + (b / l) * speed * dt, 45, 228)
+  p.y = clamp(p.y + (b / l) * speed * dt, 45, 495)
 }
 
 function effects(m: Match, dt: number) {
@@ -450,6 +523,7 @@ function effects(m: Match, dt: number) {
   fx.puffs = live(fx.puffs)
   fx.rings = live(fx.rings)
   fx.bursts = live(fx.bursts)
+  fx.swats = live(fx.swats)
   fx.losses = live(fx.losses)
   fx.casts = live(fx.casts)
   fx.shake = Math.max(0, fx.shake - dt)
@@ -468,16 +542,16 @@ function sample(m: Match) {
 
 const STILL: Point = { x: 0, y: 0 }
 
-/** Moves the whole match on by dt seconds (keep dt at .05 or less). `move` is the direction the player is pushing */
-export function step(m: Match, dt: number, move: Point = STILL) {
+/** Moves the whole match on by dt seconds (keep dt at .05 or less). `held` is what the player is holding down */
+export function step(m: Match, dt: number, held: Held = STILL) {
   const { cfg, you, foe } = m
   effects(m, dt)
   if (m.winner || (m.freeze -= dt) > 0) return // a blow holds the whole fight still for an instant
   if (m.clock >= m.stats.timeline.length) sample(m)
   m.clock += dt
-  if (!you.auto) walk(you, move.x, move.y, cfg.walk.you, dt)
+  if (!you.auto) walk(you, held.x, held.y, cfg.walk.you, dt)
   if (m.cheats.infiniteMana) you.mana = cfg.manaCap
-  if (m.cheats.noCooldowns) you.cd = { shield: 0, blast: 0, spells: you.cd.spells.map(() => 0) }
+  if (m.cheats.noCooldowns) you.cd = { ...you.cd, blast: 0, spells: you.cd.spells.map(() => 0) }
   for (const p of [you, foe]) {
     const had = p.mana
     p.mana += dt / cfg.trickle
@@ -488,15 +562,17 @@ export function step(m: Match, dt: number, move: Point = STILL) {
       p.casting = null
       finishCast(m, p, done)
     }
-    serve(m, p)
-    p.shield -= dt
-    p.cd.shield -= dt
+    hold(m, p, p.auto ? p.ai.guard && !(p === foe && m.cheats.idleFoe) : p === you && !!held.shield, dt)
+    serve(m, p) // after the shield, so holding that comes before the next cast
+    p.cd.whack -= dt
     p.cd.blast -= dt
     p.cd.spells = p.cd.spells.map((t) => t - dt)
     gather(m, p, dt)
     p.mana = Math.min(cfg.manaCap, p.mana)
   }
   for (const p of [you, foe]) if (p.auto && !(p === foe && m.cheats.idleFoe)) autoplay(m, p, dt)
+  if (!you.auto && held.whack) whack(m, you)
+  for (const p of [you, foe]) trespass(m, p, dt)
   advance(m, dt)
   rolling(m, dt)
   fight(m, dt)
@@ -638,7 +714,7 @@ function bite(m: Match, u: Unit, o: Unit | Wizard) {
 // First a creature rears back, then its blow lands. Blows that land together all count
 function fight(m: Match, dt: number) {
   const { cfg, fx } = m
-  const struck = new Map<Unit | Wizard, Unit>(), landed: Unit[] = [], home: Unit[] = [], fighters = m.units.filter((u) => u.hp > 0 && !u.fly)
+  const struck = new Map<Unit | Wizard, Unit>(), landed: Unit[] = [], home: Unit[] = [], back: Unit[] = [], fighters = m.units.filter((u) => u.hp > 0 && !u.fly)
   for (const u of fighters) {
     if (u.swing > 0) {
       if ((u.swing -= dt) <= 0) landed.push(u)
@@ -661,12 +737,13 @@ function fight(m: Match, dt: number) {
         fx.losses.push({ x: u.x, y: u.y - u.r, t: 0.8, text: 'Miss', col: '#c9d4ee' })
       }
     }
-    if (hit.includes(enemy)) home.push(u) // one hit on a wizard, shielded or not, and it starts over
     const heavy = u.r >= cfg.heavy
     for (const o of hit) {
       const d = dist(u, o) || 1, t = heavy ? 0.6 : 0.4
       fx.bursts.push({ x: o.x + ((u.x - o.x) / d) * o.r * 0.7, y: o.y + ((u.y - o.y) / d) * o.r * 0.7, t, time: t, r: heavy ? 46 : 24 })
-      if (hurt(m, o, u.dmg + bite(m, u, o), u.name)) {
+      const through = hurt(m, o, u.dmg + bite(m, u, o), u.name)
+      if (o === enemy) (through ? back : home).push(u) // one hit on a wizard and it starts over: respawned if it hurt, thrown if Shield stopped it
+      if (through) {
         reply(m, u, o)
         if (!(struck.has(o) && struck.get(o)!.r >= u.r)) struck.set(o, u) // the biggest attacker decides the throw
       }
@@ -678,7 +755,8 @@ function fight(m: Match, dt: number) {
     const by = struck.get(u)!
     return { u, from: { x: by.x, y: by.y }, far: pushDistance(cfg, by.r) * (by.trait?.effect === 'butt' ? by.trait.push : 1) }
   })
+  for (const u of back) if (u.hp > 0) respawn(m, u)
   for (const u of home) if (u.hp > 0) knock(m, u, { x: u.x, y: u.y - u.side }, 400)
-  for (const t of throws) if (!t.u.fly) knock(m, t.u, t.from, t.far)
+  for (const t of throws) if (!t.u.fly && !(t.u.hp > 0 && back.includes(t.u))) knock(m, t.u, t.from, t.far)
   for (const u of fighters) if (u.reel && u.swing <= 0 && !u.fly && u.hp > 0) knock(m, u, u.reel.from, u.reel.far)
 }

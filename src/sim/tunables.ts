@@ -20,7 +20,7 @@ export type Changes = Record<string, number>
 
 const t = (label: string, hint: string, unit: string, min: number, max: number, step: number): Spec => ({ label, hint, unit, min, max, step })
 
-export const GROUPS = ['Wizards', 'Mana', 'Shield', 'Shockwave', 'Casting', 'Fights', 'Computer player'] as const
+export const GROUPS = ['Wizards', 'Mana', 'Shield', 'Whack', 'Enemy ground', 'Shockwave', 'Casting', 'Fights', 'Computer player'] as const
 
 // Lower limits keep the rules working: a wind-up of 0 would never land, a shard that swims at 0 would never leave
 const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
@@ -37,8 +37,17 @@ const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
     'startMana.foe': { ...t("Rival's starting mana", 'What the computer opens the match with', 'mana', 0, 30, 1), nextMatch: true },
   },
   Shield: {
-    'shield.time': t('Shield lasts', 'How long it blocks all damage to the wizard', 'seconds', 0.5, 15, 0.5),
-    'shield.cooldown': t('Shield cooldown', 'Time before it can be used again', 'seconds', 0.5, 60, 0.5),
+    'shield.drain': t('Shield costs', 'Mana spent for every second it is held', 'mana per second', 0, 10, 0.25),
+    'shield.start': t('Mana needed to raise it', 'Once up, it holds until the mana runs out', 'mana', 0, 5, 0.25),
+  },
+  Whack: {
+    'whack.dmg': t('Whack damage', 'To one creature, or the rival wizard', 'health', 0, 20, 0.5),
+    'whack.reach': t('Whack reach', 'Gap between the wizard and what it hits', 'distance', 5, 200, 5),
+    'whack.every': t('Time between whacks', 'Holding the button swings this often', 'seconds', 0.2, 5, 0.1),
+  },
+  'Enemy ground': {
+    'raid.dmg': t('Damage on enemy ground', "Each time the timer comes round while a wizard is on the other's half", 'health', 0, 10, 0.5),
+    'raid.every': t('Hurts every', 'Time on enemy ground between each loss of health', 'seconds', 0.25, 10, 0.25),
   },
   Shockwave: {
     'blast.dmg': t('Shockwave damage', 'To every enemy creature in range', 'health', 0, 20, 0.5),
@@ -48,9 +57,7 @@ const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
     'blast.push': t('Shockwave throw', 'How far it throws whatever survives', 'distance', 0, 500, 10),
   },
   Casting: {
-    'cast.summon': t('Base summoning time', 'Every creature takes at least this long to appear', 'seconds', 0.1, 5, 0.1),
-    'cast.perMana': t('Extra time per mana', 'Makes expensive creatures slower to summon', 'seconds', 0, 2, 0.05),
-    'cast.spell': t('Spell casting time', 'How long a spell takes to go off', 'seconds', 0.1, 5, 0.1),
+    'cast.perMana': t('Casting time per mana', "A creature or spell that costs 3 takes three times this. The wizard can't move or Shield meanwhile", 'seconds', 0.05, 2, 0.05),
   },
   Fights: {
     attackGap: t('Time between attacks', "Divided by each creature's attack speed. Raise it to slow every fight down", 'seconds', 1, 40, 0.5),
