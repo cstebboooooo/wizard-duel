@@ -1,9 +1,9 @@
 // Owns the running match and the clock that drives it. The UI calls these; nothing else should step a match.
 import { useSyncExternalStore } from 'react'
 import { type Config, isDefault, type SpellDef, surpriseFor, type WizardName } from '../sim/config'
-import { blast, clamp, createMatch, itemOf, order, pointless, shield, step } from '../sim/engine'
+import { blast, canShield, clamp, createMatch, itemOf, order, pointless, step, whack } from '../sim/engine'
 import { type Cheats, type Match, NO_CHEATS, type Order } from '../sim/types'
-import { heldMove } from './input'
+import { held } from './input'
 import { type Button, type MatchResult, type Panel, useGame } from './store'
 
 let match: Match | null = null
@@ -54,13 +54,11 @@ function finish(m: Match) {
 }
 
 // ---- Answering every press, even when the answer is no ----
-const wait = (s: number) => `Ready in ${Math.ceil(s)}s`
 function refuse(m: Match, what: Button, why: string) {
   set({ pressed: { what, ok: false } })
   m.fx.losses = m.fx.losses.filter((l) => !l.no) // one at a time, however fast you press
   m.fx.losses.push({ x: clamp(m.you.x, 80, 280), y: m.you.y - 34, t: 1.1, text: why, col: '#ffd454', size: 15, no: true })
 }
-const free = (m: Match, what: 'shield' | 'blast', ok: boolean) => (ok ? set({ pressed: { what, ok } }) : refuse(m, what, wait(m.you.cd[what])))
 
 export const session = {
   get match() { return match },
@@ -93,8 +91,19 @@ export const session = {
   },
   /** Takes something back out of the line: the one at `i`, or the last */
   takeBack(i = -1) { const m = playing(); if (m) { m.you.queue.splice(i, 1); emit() } },
-  shield() { const m = playing(); if (m) free(m, 'shield', shield(m, m.you)) },
-  blast() { const m = playing(); if (m) free(m, 'blast', blast(m, m.you)) },
+  /** Only answers the press. The shield itself goes by what is held, every step */
+  shield() {
+    const m = playing()
+    if (!m) return
+    const why = m.you.casting ? "Can't Shield while casting" : canShield(m, m.you) ? '' : 'No mana to Shield'
+    why ? refuse(m, 'shield', why) : set({ pressed: { what: 'shield', ok: true } })
+  },
+  /** Swings at once, so a quick tap between two frames still counts. Holding carries on from there */
+  whack() { const m = playing(); if (m && whack(m, m.you)) set({ pressed: { what: 'whack', ok: true } }) },
+  blast() {
+    const m = playing()
+    if (m) blast(m, m.you) ? set({ pressed: { what: 'blast', ok: true } }) : refuse(m, 'blast', `Ready in ${Math.ceil(m.you.cd.blast)}s`)
+  },
 
   /** Applies at once, even mid-match. Creatures already out keep their numbers */
   setConfig(config: Config) {
@@ -122,8 +131,9 @@ export const session = {
 
 function advance(m: Match, dt: number) {
   if (stale && !m.winner) audit()
-  const [first] = m.you.queue, { length } = m.you.queue
-  step(m, dt, heldMove())
+  const [first] = m.you.queue, { length } = m.you.queue, up = m.you.shield > 0, now = held()
+  step(m, dt, now)
+  if (up && now.shield && m.you.shield <= 0 && !m.you.casting && !m.winner) refuse(m, 'shield', 'Out of mana')
   // Its turn came, but it was a spell with nothing left to work on
   if (m.you.queue.length < length && !m.you.casting && !m.winner) refuse(m, first, pointless(m, m.you, itemOf(m.cfg, m.you.kind, first) as SpellDef) || 'Nothing to cast it on')
   if (m.winner && get().phase !== 'over') finish(m)

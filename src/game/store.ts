@@ -7,7 +7,7 @@ export type Phase = 'menu' | 'playing' | 'paused' | 'over'
 /** Full-screen layers that can open over any phase. Opening one during play pauses the match */
 export type Panel = 'codex' | 'account' | 'history' | null
 
-export type Button = Order | 'shield' | 'blast'
+export type Button = Order | 'shield' | 'whack' | 'blast'
 
 export interface MatchResult {
   id: string

@@ -9,7 +9,7 @@ const leaves = (o: any, path = ''): string[] =>
     : typeof o !== 'object' ? []
       : Object.entries(o).flatMap(([k, v]) => leaves(v, `${path}.${Array.isArray(o) ? (v as any).name : k}`))
 
-const changes = { trickle: 2.5, 'cast.summon': 0.3, 'wizards.Shark.cards.Pirate Ship.dmg': 9.5, 'wizards.Dinosaur.cards.T-Rex.hp': 30, 'wizards.Dinosaur.gather.top': 5, 'wizards.Boulder Boy.spells.Big Boulder.dmg': 6, 'wizards.Farmer.passive.every': 3 }
+const changes = { trickle: 2.5, 'cast.perMana': 0.3, 'wizards.Shark.cards.Pirate Ship.dmg': 9.5, 'wizards.Dinosaur.cards.T-Rex.hp': 30, 'wizards.Dinosaur.gather.top': 5, 'wizards.Boulder Boy.spells.Big Boulder.dmg': 6, 'wizards.Farmer.passive.every': 3 }
 
 test('every number in the config can be tuned, and its default is reachable', () => {
   expect(TUNABLES.map((t) => t.path).sort()).toEqual(leaves(DEFAULT_CONFIG).sort())

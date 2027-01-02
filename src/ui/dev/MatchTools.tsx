@@ -34,7 +34,7 @@ export function QuickToggles() {
       {hitboxes && (
         <p className="d-legend">
           <span style={{ color: '#0f0' }}>Body</span><span style={{ color: '#ff0' }}>Strike reach</span><span style={{ color: '#a9b4cf' }}>Sight</span>
-          <span style={{ color: '#0ff' }}>Pick-up</span><span style={{ color: '#ff5fff' }}>Shockwave</span>
+          <span style={{ color: '#0ff' }}>Pick-up</span><span style={{ color: '#ffd454' }}>Whack</span><span style={{ color: '#ff5fff' }}>Shockwave</span>
         </p>
       )}
       <div className="d-line">

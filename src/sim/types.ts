@@ -3,6 +3,8 @@ import type { Config, GatherDef, SpellDef, SpellEffect, TraitDef, WizardName } f
 /** 1 is you (bottom of the arena, walking up), -1 is the rival */
 export type Side = 1 | -1
 export interface Point { x: number; y: number }
+/** What the player is holding down: a direction, each axis -1 to 1, and buttons */
+export interface Held extends Point { shield?: boolean; whack?: boolean }
 
 /** Something a wizard can spend mana on: a creature's index, or 's' and a spell's index */
 export type Order = number | `s${number}`
@@ -28,7 +30,7 @@ export interface Wizard extends Point {
   hp: number
   maxHp: number
   mana: number
-  /** Seconds of shield left, 0 or less when down */
+  /** Seconds the shield has been up, 0 when down */
   shield: number
   casting: Casting | null
   /** Waiting their turn, first in line first. Each is paid for when its turn comes, and waits for the mana if need be */
@@ -36,11 +38,13 @@ export interface Wizard extends Point {
   /** Seconds until a charging shockwave goes off */
   blastIn: number
   hurtT: number
-  cd: { shield: number; blast: number; spells: number[] }
+  /** Seconds spent on the rival's half since it last hurt */
+  raidT: number
+  cd: { whack: number; blast: number; spells: number[] }
   shardIn: number
   /** Played by the computer */
   auto: boolean
-  ai: { think: number; want: Order | null }
+  ai: { think: number; want: Order | null; /** Holding its shield up */ guard: boolean }
 }
 
 export interface Flight { x: number; y: number; t: number; far: number; time: number; tx: number; ty: number }
@@ -81,8 +85,10 @@ export interface Unit extends Point {
   decoy?: { lure: number; left: number }
   fly: Flight | null
   target: Unit | Wizard | null
-  /** A throw waiting for its own blow to land first */
-  reel: { from: Point; far: number } | null
+  /** Where it was cast. It comes back here after every attack */
+  home: Point
+  /** Seconds until it goes back there, or null when it hasn't just attacked */
+  leave: number | null
   // Only for show
   grab: Point[]
   ghost: number
@@ -91,7 +97,7 @@ export interface Unit extends Point {
 }
 
 /** A boulder on its way across the field */
-export interface Roller extends Point { id: number; side: Side; r: number; dmg: number; roll: number; push: number; name: string; hit: number[] }
+export interface Roller extends Point { id: number; side: Side; r: number; dmg: number; roll: number; name: string; hit: number[] }
 
 export interface Shard extends Point {
   id: number
@@ -111,6 +117,8 @@ export interface Effects {
   puffs: (Point & { t: number; icon?: string; size?: number })[]
   rings: (Point & { t: number; side: Side })[]
   bursts: (Point & { t: number; time: number; r: number; icon?: string; dead?: boolean })[]
+  /** Swings of a wizard's staff, and which way */
+  swats: { side: Side; a: number; t: number; hit: boolean }[]
   /** Floating text */
   losses: (Point & { t: number; text: string; col?: string; size?: number; /** Says why a press did nothing. Only the latest is kept */ no?: true })[]
   /** Spells that just went off, and the creatures they landed on */
@@ -146,7 +154,7 @@ export interface SideStats {
   shields: number
   blasts: number
   spells: number
-  /** Keyed by creature name, plus 'Shockwave' and spells that did damage */
+  /** Keyed by creature name, plus 'Shockwave', 'Whack', 'Enemy ground' and spells that did damage */
   byCard: Record<string, CardStats>
 }
 

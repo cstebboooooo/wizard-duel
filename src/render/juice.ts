@@ -134,7 +134,8 @@ export class Juice {
         if (big) this.kick = Math.max(this.kick, 0.5)
       }
       const moved = Math.hypot(u.x - s.x, u.y - s.y)
-      if (u.fly) { if (u.fly.far > 60 && Math.random() < dt * 40) this.dust(u, 1, 20) }
+      if (!u.fly && moved > Math.max(70, u.r * 2)) s.born = this.clock // respawned, so it pops up again
+      else if (u.fly) { if (u.fly.far > 60 && Math.random() < dt * 40) this.dust(u, 1, 20) }
       else {
         s.way += moved
         const step = Math.floor(s.way / (u.r * 0.62 * Math.PI))

@@ -25,6 +25,7 @@
 .g-power-name { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap }
 .g-power .g-cost { min-width: 12px; padding: 0 5px; font-size: 12px; line-height: 16px }
 .g-power kbd { display: none }
+.g-power i.g-cost { border-radius: 8px; background: #0005; color: var(--mana); font-style: normal }
 .g-power.on, .g-power.rival.on { box-shadow: inset 0 0 0 3px #d9ceff, 0 0 18px #b9a5ff80 }
 .g-card.next, .g-power.next { outline: 3px solid #ffe08a; outline-offset: -3px }
 button.g-card:active, button.g-power:active { transform: scale(.94) }

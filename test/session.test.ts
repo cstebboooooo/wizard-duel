@@ -73,13 +73,27 @@ test('a press the game cannot act on says why', async () => {
   const { session, useGame } = await load(), m = session.match!, said = () => m.fx.losses.filter((l) => l.no).map((l) => l.text)
   session.shield()
   expect(useGame.getState().pressed).toEqual({ what: 'shield', ok: true })
+  m.you.mana = 0
   session.shield(); session.shield()
   expect(useGame.getState().pressed).toEqual({ what: 'shield', ok: false })
-  expect(said()).toEqual(['Ready in 16s'])
+  expect(said()).toEqual(['No mana to Shield'])
   m.you.mana = 5
   session.order('s0') // High Tide, with no creature to speed up
   expect(useGame.getState().pressed).toEqual({ what: 's0', ok: false })
   expect(said()).toEqual(['Needs a creature out'])
+})
+
+test('a shield is up only while its button is held, and says when the mana runs out', async () => {
+  const { session, frames } = await load(), { buttons } = await import('../src/game/input'), m = session.match!
+  m.foe.auto = false
+  m.you.mana = 1
+  buttons.shield = true; frames(3)
+  expect(m.you.shield).toBeGreaterThan(0)
+  buttons.shield = false; frames(1)
+  expect(m.you.shield).toBe(0)
+  buttons.shield = true; frames(75)
+  expect(m.you.shield).toBe(0)
+  expect(m.fx.losses.filter((l) => l.no).map((l) => l.text)).toEqual(['Out of mana'])
 })
 
 test('a lined-up spell with nothing left to work on is dropped, and says so', async () => {

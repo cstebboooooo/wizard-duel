@@ -1,6 +1,6 @@
 // What is under the pointer on the play field, and what there is to say about it right now
 import { outline, type Thing } from '../../render/draw'
-import { defOf, dist, gap, itemOf, wizardOf } from '../../sim/engine'
+import { canShield, defOf, dist, gap, itemOf, raiding, wizardOf } from '../../sim/engine'
 import type { SpellEffect } from '../../sim/config'
 import { briefTrait } from '../../sim/describe'
 import type { Match, Point, Shard, Side, Spelled, Unit, Wizard } from '../../sim/types'
@@ -52,6 +52,7 @@ function creature(m: Match, u: Unit): Info {
     icon: u.icon, title: u.name, side: u.side, health: { hp: u.hp, max: u.max, armor: u.armor },
     now: u.fly ? 'Thrown through the air'
       : u.decoy ? `Drawing enemies for ${secs(u.decoy.left)}`
+      : u.leave !== null ? 'Attacked, about to respawn'
       : u.swing > 0 ? `Winding up, strikes in ${secs(u.swing)}`
       : !t || !enemy ? 'Just arrived'
       : gap(u, t) <= 0 ? `Fighting ${enemy}, attacks again in ${secs(u.cd)}`
@@ -71,10 +72,10 @@ function wizard(m: Match, p: Wizard): Info {
     icon: d.icon, title: p.kind, side: p.side, health: { hp: Math.max(0, p.hp), max: p.maxHp, armor: 0 }, effects: [],
     now: p.blastIn > 0 ? `Charging Shockwave, ${secs(p.blastIn)} left`
       : c ? `Casting ${itemOf(m.cfg, p.kind, c.what).name}, ${secs(c.time - c.t)} left`
-      : 'Not casting',
+      : raiding(p) ? 'On enemy ground, losing health' : 'Not casting',
     facts: [
       ['Mana', String(Math.floor(p.mana))],
-      ['Shield', p.shield > 0 ? `Up for ${secs(p.shield)}` : left(p.cd.shield)],
+      ['Shield', p.shield > 0 ? 'Up' : c ? 'Not while casting' : canShield(m, p) ? 'Ready' : 'Needs mana'],
       ['Shockwave', left(p.cd.blast)],
       ...d.spells.map((s, i): [string, string] => [s.name, left(p.cd.spells[i])]),
     ],

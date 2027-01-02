@@ -1,4 +1,4 @@
-import { type CardDef, type Config, pushDistance, summonTime, windupTime, WIZARDS } from '../../sim/config'
+import { type CardDef, type Config, castTime, windupTime, WIZARDS } from '../../sim/config'
 
 const short = (n: number) => String(+n.toFixed(1)), secs = (n: number) => `${short(n)}s`
 
@@ -9,9 +9,8 @@ const COLUMNS: [string, (c: Config, card: CardDef) => string][] = [
   ['Damage', (_, k) => short(k.dmg) + (k.arms > 1 ? ` × ${k.arms}` : '')],
   ['Attacks every', (c, k) => secs(c.attackGap / k.speed)],
   ['Wind-up', (c, k) => secs(windupTime(c, k.size))],
-  ['Throws', (c, k) => short(Math.max(0, pushDistance(c, k.size)) * (k.trait?.effect === 'butt' ? k.trait.push : 1))],
   ['Walks', (_, k) => short(k.walk)],
-  ['Summon time', (c, k) => secs(summonTime(c, k.cost))],
+  ['Summon time', (c, k) => secs(castTime(c, k.cost))],
   ['Ability', (_, k) => (k.trait ? `${k.trait.icon} ${k.trait.name}` : '–')],
 ]
 

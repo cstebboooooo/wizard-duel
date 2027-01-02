@@ -89,7 +89,7 @@ function Cards({ who, kind, stats, config, scale }: { who: Who; kind: WizardName
                   <td>{def ? c.summoned : '–'}</td>
                   <td className="s-wide"><span className="s-amount"><b>{plain(damageOf(c))}</b><DamageBar who={who} {...c} scale={scale} /></span></td>
                   <td>{c.kills}</td>
-                  <td>{def ? (mana ? (damageOf(c) / mana).toFixed(1) : '–') : name === 'Shockwave' ? 'free' : '–'}</td>
+                  <td>{def ? (mana ? (damageOf(c) / mana).toFixed(1) : '–') : name === 'Shockwave' || name === 'Whack' ? 'free' : '–'}</td>
                 </tr>
               )
             })}

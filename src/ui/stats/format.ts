@@ -14,7 +14,9 @@ export function cardNamed(c: Config, name: string): CardDef | undefined {
 }
 
 /** Icon for anything that can do damage */
-export const iconNamed = (c: Config, name: string) => cardNamed(c, name)?.icon ?? WIZARDS.flatMap((w) => c.wizards[w].spells).find((d) => d.name === name)?.icon ?? '💥'
+/** Damage that came from no creature or spell */
+const OTHER: Record<string, string> = { Whack: '🪄', 'Enemy ground': '🚩' }
+export const iconNamed = (c: Config, name: string) => cardNamed(c, name)?.icon ?? WIZARDS.flatMap((w) => c.wizards[w].spells).find((d) => d.name === name)?.icon ?? OTHER[name] ?? '💥'
 
 /** At most `count` round steps covering 0 to max */
 export function ticks(max: number, count: number, steps: number[]): number[] {

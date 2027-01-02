@@ -1,6 +1,6 @@
 // Draws a match onto a canvas, in arena units (360 x 540). Reads the match, never changes it.
 import { type Config, windupTime } from '../sim/config'
-import { ARENA, clamp, defOf, dist, num, reached, wizardOf } from '../sim/engine'
+import { ARENA, clamp, defOf, dist, num, raiding, reached, SWAT, wizardOf } from '../sim/engine'
 import { type Match, type Point, type Shard, spellIndex, type Unit, type Wizard } from '../sim/types'
 import { drawGround } from './ground'
 import { calm, type Juice, spring } from './juice'
@@ -177,6 +177,13 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     if (s.quake) around(3, R * 0.8, (c, d) => text('💫', c, b - R + (d - b) * 0.3, 12))
   }
 
+  /** Where a creature comes back to after an attack */
+  function respawnPoint(u: Unit) {
+    if (u.decoy || dist(u, u.home) < u.r) return
+    x.globalAlpha = 0.45; x.setLineDash([5, 5]); x.beginPath(); x.ellipse(u.home.x, u.home.y + u.r * 0.5, u.r * 0.9, u.r * 0.45, 0, 0, 7)
+    x.strokeStyle = u.side === 1 ? '#9db8ff' : '#ff8d99'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); text(u.icon, u.home.x, u.home.y + u.r * 0.35, u.r * 0.7); x.globalAlpha = 1
+  }
+
   /** Lying around a creature's feet, under it */
   function underfoot(u: Unit) {
     const s = u.spells
@@ -197,22 +204,36 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     const breathe = still ? 0 : Math.sin(time / 420) * 0.02, tall = 1 + breathe + step * 0.1, o = { x: p.x, y: p.y - step * 7 }
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(p.x, p.y + 19, 18 - step * 4, 7 - step * 2, 0, 0, 7); x.fill()
     if (p.casting) { const k = p.casting.t / p.casting.time; disc(o, 26 + k * 10 + Math.sin(time / 60) * 2, p.casting.col + '40') }
+    if (p.casting?.at) { const k = p.casting.t / p.casting.time; x.strokeStyle = p.casting.col; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, p.y + 17, 27, 11, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); x.stroke() } // rooted until this closes
     if (p.blastIn > 0) { const k = 1 - p.blastIn / (cfg.blast.windup || 1); disc(p, cfg.blast.radius, '#ffffff12'); circle(p, cfg.blast.radius, '#ffffff90', 2); circle(p, 22 + Math.max(0, (cfg.blast.radius - 22) * (1 - k)), '#ffffffd0', 3 + k * 4); disc(o, 22 + k * 8, '#ffffff50') }
     x.save(); x.translate(o.x, o.y); x.rotate(still ? 0 : clamp(g.vx / 110, -1, 1) * 0.22 + Math.sin(stride) * 0.09 * g.pace); x.scale(2 - tall, tall)
     disc({ x: 0, y: 0 }, 22, col); circle({ x: 0, y: 0 }, 21, p.side === 1 ? '#9db8ff' : '#ff9aa6', 2); text(defOf(m, p).icon, 0, 1, 28); x.restore()
+    const s = fx.swats.findLast((s) => s.side === p.side)
+    if (s) staff(o, s)
     if (p.shield > 0) bubble(p, o)
+    if (raiding(p)) { const k = clamp(p.raidT / (cfg.raid.every || 1), 0, 1); x.strokeStyle = '#ff5b4f'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.arc(p.x, p.y, 29, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); x.stroke() } // until it next hurts
+  }
+
+  /** A whack: the staff sweeps through an arc, leaving a streak behind it */
+  function staff(o: Point, s: Match['fx']['swats'][number]) {
+    const k = 1 - s.t / SWAT, e = 1 - (1 - k) ** 3, from = s.a - 1.2, a = from + e * 2.4, far = 22 + cfg.whack.reach
+    x.save(); x.translate(o.x, o.y); x.lineCap = 'round'; x.globalAlpha = Math.min(1, (1 - k) * 2.5)
+    x.fillStyle = s.hit ? '#ffe08a70' : '#ffffff38'; x.beginPath(); x.arc(0, 0, far, Math.max(from, a - 1.3), a); x.arc(0, 0, 22, a, Math.max(from, a - 1.3), true); x.closePath(); x.fill()
+    x.rotate(a); x.strokeStyle = '#8a5a2b'; x.lineWidth = 6; x.beginPath(); x.moveTo(14, 0); x.lineTo(far - 4, 0); x.stroke()
+    disc({ x: far - 2, y: 0 }, 6, s.hit ? '#ffe08a' : '#d9ceff'); x.restore()
   }
 
   function bubble(p: Wizard, o: Point) {
-    const age = cfg.shield.time - p.shield, R = 36 * (calm.matches ? 1 : spring(Math.min(1, age / 0.3))) + Math.sin(time / 130) * 1.2
+    // How long the mana would last at this rate
+    const age = p.shield, left = cfg.shield.drain > 0 ? p.mana / cfg.shield.drain : Infinity, R = 36 * (calm.matches ? 1 : spring(Math.min(1, age / 0.3))) + Math.sin(time / 130) * 1.2
     if (R <= 0) return
-    x.globalAlpha = p.shield < 0.7 && Math.sin(time / 45) < 0 ? 0.35 : 1 // flickers before it goes
+    x.globalAlpha = left < 0.7 && Math.sin(time / 45) < 0 ? 0.35 : 1 // flickers before it goes
     const glass = x.createRadialGradient(o.x - R * 0.3, o.y - R * 0.4, 2, o.x, o.y, R)
     glass.addColorStop(0, '#ffffff66'); glass.addColorStop(0.5, '#b9a5ff26'); glass.addColorStop(1, '#b9a5ffaa')
     x.fillStyle = glass; x.beginPath(); x.arc(o.x, o.y, R, 0, 7); x.fill(); circle(o, R, '#e9e2ff', 3)
     x.strokeStyle = '#fff'; x.lineWidth = 3; x.lineCap = 'round'
     for (let i = 0; i < 3; i++) { const a = time / 350 + i * 2.1; x.beginPath(); x.arc(o.x, o.y, R - 5, a, a + 0.5); x.stroke() }
-    x.strokeStyle = '#b9a5ff'; x.beginPath(); x.arc(o.x, o.y, R + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(p.shield / (cfg.shield.time || 1), 0, 1)); x.stroke() // time left
+    x.strokeStyle = '#b9a5ff'; x.beginPath(); x.arc(o.x, o.y, R + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(p.mana / cfg.manaCap, 0, 1)); x.stroke() // mana left
     x.globalAlpha = 1
   }
 
@@ -259,7 +280,13 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
   drawGround(x, foe.kind, you.kind, scale, time, [you, foe, ...m.units.filter((u) => u.r >= cfg.heavy && !u.fly)])
   if (fx.flash) { x.globalAlpha = fx.flash.t * 0.14; x.fillStyle = fx.flash.col; x.fillRect(0, 0, RANGE, ARENA.h); x.globalAlpha = 1 }
   for (const side of [1, -1] as const) { const u = m.units.find((u) => u.side === side && u.spells.whirl); if (u) whirlpool(side, u.spells.whirl!) }
+  for (const p of sides) if (raiding(p)) { // enemy ground burns
+    const y = p.side === 1 ? 0 : ARENA.h / 2, k = calm.matches ? 0.5 : 0.5 + 0.5 * Math.sin(time / 200)
+    x.globalAlpha = 0.1 + k * 0.08; x.fillStyle = '#ff2038'; x.fillRect(0, y, RANGE, ARENA.h / 2); x.globalAlpha = 1
+    if (p === you && !m.winner) text(`Enemy ground: -${num(cfg.raid.dmg)} every ${+cfg.raid.every.toFixed(2)}s`, 180, ARENA.h / 2 + 14, 13, '#ffb3bb', true)
+  }
   juice.draw(x, 'under')
+  m.units.forEach(respawnPoint)
   m.units.forEach(underfoot)
   m.shards.forEach(gem)
   for (const u of m.units)
@@ -282,7 +309,7 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
   if (hover) { const o = outline(hover, cfg, time); circle(o, o.r + 5, '#ffd454', 2.5) }
   if (hitboxes) {
     for (const u of m.units) { circle(u, u.r, '#0f0', 1); circle(u, u.r + cfg.reach, '#ff0', 0.7); circle(u, cfg.sight, '#ffffff30', 0.7) }
-    for (const p of sides) { circle(p, p.r, '#0f0', 1); circle(p, cfg.pickup, '#0ff', 0.7); circle(p, cfg.blast.radius, '#f0f8', 0.7) }
+    for (const p of sides) { circle(p, p.r, '#0f0', 1); circle(p, cfg.pickup, '#0ff', 0.7); circle(p, p.r + cfg.whack.reach, '#ffd454', 0.7); circle(p, cfg.blast.radius, '#f0f8', 0.7) }
   }
   x.setTransform(scale, 0, 0, scale, 0, 0)
 
@@ -292,7 +319,7 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     text(Math.floor(you.mana), 88, 523, 18, '#5fd0ff')
     for (let i = 0; i < cfg.manaCap; i++) { const w = 245 / cfg.manaCap; x.fillStyle = i < Math.floor(you.mana) ? '#5fd0ff' : '#ffffff30'; x.fillRect(106 + i * w, 516, w - 3.5, 14) }
   }
-  if (m.clock < 6 && !fx.flash && !m.winner) {
+  if (m.clock < 6 && !fx.flash && !m.winner && !raiding(you)) {
     const { gather, passive } = defOf(m, you)
     text(gather.hint, 180, 285, 15, '#e3c2ff')
     text(`Passive: ${passive.icon} ${passive.name}`, 180, 307, 13, '#ffd454')
