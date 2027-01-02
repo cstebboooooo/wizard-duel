@@ -490,8 +490,9 @@ function autoplay(m: Match, p: Wizard, dt: number) {
   ai.think = 0
   const danger = m.units.filter((u) => u.side !== p.side && u.hp > 0).map((u) => gap(u, p))
   if (danger.some((d) => d < 40)) blast(m, p)
-  // Holds its shield up until the next decision if a blow worth stopping is on its way
-  ai.guard = m.units.some((u) => u.side !== p.side && u.swing > 0 && u.dmg >= 1 && u.target === p && gap(u, p) <= m.cfg.reach)
+  // Holds its shield up until the next decision if a blow worth stopping will land by then
+  const soon = m.cfg.aiThink
+  ai.guard = m.units.some((u) => u.side !== p.side && u.hp > 0 && u.dmg >= 1 && u.target === p && !u.fly && u.leave === null && (u.swing > 0 || (u.cd <= soon && gap(u, p) <= u.walk * soon)))
   if (inReach(m, p)) whack(m, p)
   // Gives up on a spell once it's no longer worth casting
   if (typeof ai.want === 'string' && !worth(m, p, spellIndex(ai.want))) ai.want = null
@@ -672,6 +673,11 @@ function advance(m: Match, dt: number) {
         if (u.r >= cfg.heavy && f.far > 60) fx.shake = Math.max(fx.shake, 0.25)
       }
       continue
+    }
+    if (u.swing > 0 && u.hp > 0 && u.target && !isUnit(u.target)) { // sticks to a wizard that tries to walk off
+      const t = u.target, d = dist(u, t) || 1, go = Math.min(cfg.lunge * dt, Math.max(0, gap(u, t)))
+      u.x += ((t.x - u.x) / d) * go
+      u.y += ((t.y - u.y) / d) * go
     }
     if (u.swing > 0 || u.leave !== null || u.hp <= 0 || u.decoy || stuck(u)) continue
     const pace = (u.walk * (u.spells.fast?.power ?? 1)) / (u.spells.slow?.power ?? 1)

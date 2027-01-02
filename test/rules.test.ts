@@ -167,7 +167,8 @@ test('creature abilities', () => {
     const m = duel(hero, rival)
     return [m, mine(m, i, { x: 180, y: 300 }), theirs(m, j, { x: 180, y: 262 })] as const
   }
-  const [a, , fish] = pair('Dinosaur', 0, 'Shark', 0)
+  const [a, stego, fish] = pair('Dinosaur', 0, 'Shark', 0)
+  stego.cd = 99
   run(a, 1) // the fish bites first and pricks itself
   expect(fish.hp).toBe(3.5)
   const [b, rex, prey] = pair('Dinosaur', 3, 'Shark', 2)
@@ -231,12 +232,12 @@ function bitten() {
 
 test('a shield lasts as long as it is held, costs mana by the second and blocks attacks', () => {
   const { m, fish } = bitten()
-  run(m, 2, HOLD)
+  run(m, 1, HOLD)
   expect(m.you.hp).toBe(m.you.maxHp)
   expect(m.stats.you.hitsShielded).toBe(1)
   expect(fish.fly).toBeNull()
   expect(fish.y).toBeLessThan(fish.home.y + 60) // blocked, and back where it was cast
-  expect(m.you.mana).toBeCloseTo(8.1, 0)
+  expect(m.you.mana).toBeCloseTo(9.1, 0)
   run(m, 0.1)
   expect(m.you.shield).toBe(0)
   m.units = []
@@ -251,7 +252,7 @@ test('after one attack a creature respawns where it was cast, whatever came of i
     const { m, fish } = bitten()
     fish.home = { x: 70, y: 130 }
     fish.hp = 3
-    run(m, 1.25, held)
+    run(m, 0.8, held)
     expect(m.you.maxHp - m.you.hp).toBe(held === HOLD ? 0 : 1)
     expect([fish.home, fish.hp, fish.fly]).toEqual([{ x: 70, y: 130 }, 3, null])
     expect(Math.hypot(fish.x - 70, fish.y - 130)).toBeLessThan(20)
@@ -274,6 +275,7 @@ test('only Shockwave throws creatures back, breaking off their attack', () => {
   const { m, fish } = bitten()
   run(m, 0.1)
   expect(fish.swing).toBeGreaterThan(0)
+  fish.swing = 0.9 // as if it were a slow one
   blast(m, m.you)
   run(m, DEFAULT_CONFIG.blast.windup + 0.05)
   expect(fish.fly).not.toBeNull()
@@ -331,4 +333,14 @@ test('casting takes time by cost, and roots the wizard with no shield', () => {
   expect([m.you.casting, m.you.queue]).toEqual([null, [0]])
   run(m, 0.1)
   expect(m.you.casting?.what).toBe(0)
+})
+
+test('a wizard can’t walk out of an attack that has started', () => {
+  for (const i of [0, 3]) {
+    const m = duel('Dinosaur'), { you } = m, u = theirs(m, i, { x: you.x, y: 300 })
+    while (u.swing <= 0) step(m, 1 / 60)
+    run(m, 0.6, { x: 1, y: 0.5 })
+    expect(you.hp).toBe(you.maxHp - u.dmg)
+    expect(m.stats.foe.misses).toBe(0)
+  }
 })

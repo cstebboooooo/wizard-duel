@@ -9,9 +9,9 @@ export function Rules({ config: c }: { config: Config }) {
   const ends = (by: (k: CardDef) => number) => { const s = [...all].sort((a, b) => by(a) - by(b)); return [s[0], s.at(-1)!] }
   const [small, big] = ends((k) => k.size), [cheap, dear] = ends((k) => k.cost)
   const rules: [string, ReactNode][] = [
-    ['Wind-ups and dodging', <>
+    ['Wind-ups', <>
       A creature rears back before every blow: {secs(windupTime(c, small.size))} for a {small.name}, {secs(windupTime(c, big.size))} for a {big.name}.
-      The blow misses anyone more than {short(c.reach)} away when it lands, so walk off in time and you take nothing.
+      {c.lunge >= c.walk.you ? 'It lunges after a wizard who tries to walk off, so Shield it.' : `The blow misses anyone more than ${short(c.reach)} away when it lands, so you can walk off in time.`}
     </>],
     ['Respawning', <>
       After one attack a creature goes back to the spot where it was cast, with the health it had left, and walks up again. That goes for hits, blocked blows and misses alike.

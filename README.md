@@ -36,7 +36,7 @@ pnpm build
 - Each wizard leans towards its own way of winning: Dinosaur's creatures are tough bruisers, Shark's a fast swarm, Farmer's grow over time and Boulder Boy's wall up with armor. Two creatures per side have a small ability (`trait` in the config) that fits.
 - Your rival is a surprise unless you pick one on the title screen.
 - Summons and spells take time to cast: half a second for each mana they cost. The wizard has to stand still and can't Shield until it's done. It casts one thing at a time, and up to five more can wait in line. Whatever is first in line waits for its mana, then starts by itself. Press the ✕ on anything in line to unqueue it.
-- Attacks have a wind-up, then land on whoever is still within reach, so a wizard can step or Shield out of one.
+- Attacks have a short wind-up, and the creature lunges after a wizard who walks off, so once it starts, only Shield stops it in time.
 - Shield stays up for as long as it's held, and uses 1 mana a second. There's no cooldown.
 - Whack is free and does 1 damage to the nearest enemy creature or wizard, without pushing it back.
 - Wizards can walk onto the rival's half to take their mana and whack them, but lose ½ health for every second there. Shield doesn't stop that.

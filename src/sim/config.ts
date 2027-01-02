@@ -137,6 +137,8 @@ export interface Config {
   sight: number
   /** Seconds a creature rears back before its blow lands = base + size * perSize */
   windup: { base: number; perSize: number }
+  /** How fast a creature chases a wizard during its wind-up. Faster than a wizard walks means a blow can't be walked out of */
+  lunge: number
   /** Shortest time a creature stays put after a blow before it respawns where it was cast, so the hit can be seen */
   linger: number
   /** Seconds the fight holds still when a blow lands */
@@ -169,7 +171,8 @@ export const DEFAULT_CONFIG: Config = {
   reach: 25,
   attackGap: 12,
   sight: 110,
-  windup: { base: 0.4, perSize: 0.028 },
+  windup: { base: 0.25, perSize: 0.005 },
+  lunge: 150,
   linger: 0.3,
   hitstop: { light: 0.07, heavy: 0.18 },
   heavy: 26,
@@ -180,7 +183,7 @@ export const DEFAULT_CONFIG: Config = {
     Dinosaur: {
       icon: '🦕',
       style: 'Tough bruisers',
-      gather: { style: 'fossil', every: 10.5, max: 3, grow: 7, top: 3, hint: 'Let fossils grow, then grab them' },
+      gather: { style: 'fossil', every: 7, max: 3, grow: 4.5, top: 3, hint: 'Let fossils grow, then grab them' },
       passive: { name: 'Old Grudge', icon: '😤', effect: 'grudge', gain: 0.5, top: 1.5 },
       spells: [
         { name: 'Stone Hide', icon: '🧱', cost: 3, cooldown: 20, col: '#ffc94d', effect: 'tough', time: 10, cut: 2 },
