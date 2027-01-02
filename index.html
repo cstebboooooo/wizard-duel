@@ -143,7 +143,7 @@ function hurt(o,dmg){
   if(o.armor>0){o.armor--;puffs.push({x:o.x,y:o.y-o.r,t:.4,icon:'🛡️'});return false}
   o.hp-=dmg/(o.tough>0?2:1);return true;
 }
-// A creature that survives a hit goes back to the start of its side, keeping its health and everything else
+// A creature that survives a hit, or lands one on a wizard, goes back to the start of its side, keeping its health and everything else
 function sendBack(u){
   puffs.push({x:u.x,y:u.y,t:.4});
   if(u.hp>0){u.x=clamp((u.side==1?you:foe).x+Math.random()*30-15,u.r,360-u.r);u.y=u.side==1?465:75;u.grab=[]}
@@ -205,6 +205,7 @@ function step(dt){
     const near=u.arms>1?[...fighters,u.side==1?foe:you].filter(o=>o!=t&&o.side!=u.side&&gap(u,o)<=ARM_REACH).sort((a,b)=>gap(u,a)-gap(u,b)):[];
     const hit=[t,...near].slice(0,u.arms);u.cd=u.wait;
     u.grab=hit.map(o=>({x:o.x,y:o.y}));
+    if(hit.includes(u.side==1?foe:you))struck.add(u); // one hit on a wizard, shielded or not, and it starts over
     for(const o of hit)if(hurt(o,u.dmg)){struck.add(o);if(u.r>=HEAVY)shake=.35}
   }
   for(const u of fighters)if(struck.has(u))sendBack(u);
