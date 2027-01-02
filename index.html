@@ -31,7 +31,10 @@ c.width=360*SHARP;c.height=540*SHARP;x.scale(SHARP,SHARP); // drawn at the scree
 // Spells boost every creature their wizard has out when cast: 'fast' doubles walking speed, 'tough' halves damage taken
 // Mana: a slow trickle, plus Primal Shards the wizards walk over
 const TRICKLE=10; // seconds per free mana
-const SHARD={mana:1,every:2.6,max:3,reach:28}; // mana each, seconds between shards, most waiting on one side, pickup distance
+const REACH=28; // how close a wizard must be to pick a shard up
+// Each side gathers its own way, but should earn about the same:
+// 'fossil' shards lie still and grow +1 mana every `grow` seconds up to `top`, unless an enemy creature tramples them
+// 'school' shards swim across in groups of `size`, worth 1 mana each, and are gone if missed
 // What both wizards can do themselves, for free but with a cooldown (seconds)
 const SHIELD={time:2,cooldown:10};
 const BLAST={radius:75,dmg:2,cooldown:15};
@@ -43,8 +46,8 @@ const ARM_REACH=25; // gap a multi-hit creature can reach across for its extra t
 const HEAVY=26; // creatures this size or bigger look and land like a threat
 const HP_PER_BOX=2; // health each box around a creature stands for
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,1,8,1,52,14],['Ankylosaurus','🐊',2.5,6,16,3,36,21,1],['Mammoth','🦣',2.5,4,24,3,32,25],['T-Rex','🦖',2,12,24,6,24,31,1]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:12,effect:'fast',time:6,col:'#4dffe1'},cards:[['Fish','🐟',7,2,8,1,58,13],['Crab','🦀',5,2,4,2,42,16,3],['Octopus','🐙',7,2,20,2,36,21,0,3],['Pirate Ship','⛵',3,12,26,7,22,32,1]]}};
+ Dinosaur:{icon:'🦕',gather:{style:'fossil',every:5.5,max:3,grow:4,top:3,hint:'Let fossils grow, then grab them'},spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,1,8,1,52,14],['Ankylosaurus','🐊',2.5,6,16,3,36,21,1],['Mammoth','🦣',2.5,4,24,3,32,25],['T-Rex','🦖',2,12,24,6,24,31,1]]},
+ Shark:{icon:'🦈',gather:{style:'school',every:14,size:5,swim:80,hint:'Chase the shard schools'},spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:12,effect:'fast',time:6,col:'#4dffe1'},cards:[['Fish','🐟',7,2,8,1,58,13],['Crab','🦀',5,2,4,2,42,16,3],['Octopus','🐙',7,2,20,2,36,21,0,3],['Pirate Ship','⛵',3,12,26,7,22,32,1]]}};
 let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,shake=0,puffs=[],rings=[],playing=false;
 const keys=new Set(),stick={x:0,y:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -149,6 +152,48 @@ function sendBack(u){
   if(u.hp>0){u.x=clamp((u.side==1?you:foe).x+Math.random()*30-15,u.r,360-u.r);u.y=u.side==1?465:75;u.grab=[]}
 }
 
+// ---- Gathering mana ----
+function spawnShards(p){
+  const g=p.gather,y0=p.side==1?320:55,mine=shards.filter(s=>s.side==p.side);
+  p.shardIn=g.every;
+  if(g.style=='fossil'){
+    if(mine.length>=g.max)return;
+    // Keep fossils apart, so grabbing one doesn't mean treading on another
+    let spot,tries=0;
+    do spot={x:30+Math.random()*300,y:y0+Math.random()*165};while(++tries<20&&[p,...mine].some(o=>dist(o,spot)<75));
+    shards.push({...spot,side:p.side,value:1,age:0});
+  }else{
+    const way=Math.random()<.5?1:-1,y=y0+35+Math.random()*95;
+    for(let i=0;i<g.size;i++)shards.push({x:(way==1?-15:375)-way*i*24,y,row:y+(i%2?22:-22)*(i?1:0),side:p.side,value:1,age:i*.5,vx:way*g.swim});
+  }
+}
+function gather(p,dt){
+  const g=p.gather;
+  if((p.shardIn-=dt)<=0)spawnShards(p);
+  shards=shards.filter(s=>{
+    if(s.side!=p.side)return true;
+    s.age+=dt;
+    if(s.vx){
+      s.x+=s.vx*dt;s.y=s.row+Math.sin(s.age*3)*9;
+      if(s.vx>0?s.x>380:s.x<-20)return false;
+    }else{
+      s.value=Math.min(g.top,1+Math.floor(s.age/g.grow));
+      if(units.some(u=>u.side!=p.side&&u.hp>0&&dist(u,s)<u.r+6)){puffs.push({x:s.x,y:s.y,t:.4});return false}
+    }
+    if(p.mana>=10||dist(s,p)>REACH)return true;
+    p.mana+=s.value;puffs.push({x:s.x,y:s.y-14,t:.6,icon:'+'+s.value,size:18});
+  });
+}
+// Where a computer-run wizard should head for mana, or nothing to stay put. `short` is how much mana it still needs
+function forage(p,speed,short){
+  const mine=shards.filter(s=>s.side==p.side&&s.x>5&&s.x<355);
+  if(p.mana>=10||!mine.length)return null;
+  const near=list=>list.sort((a,b)=>dist(p,a)-dist(p,b))[0];
+  if(p.gather.style=='school'){const s=near(mine),lead=dist(p,s)/speed;return{x:clamp(s.x+s.vx*lead,22,338),y:s.y}}
+  // Takes fossils that are full grown, about to be trampled, or just enough for what it wants
+  return near(mine.filter(s=>s.value>=p.gather.top||(short>0&&s.value>=short)||units.some(u=>u.side!=p.side&&dist(u,s)<u.r+55)));
+}
+
 // ---- Each moment of play ----
 function walk(p,a,b,speed,dt){
   const l=Math.max(1,Math.hypot(a,b));
@@ -156,8 +201,7 @@ function walk(p,a,b,speed,dt){
   p.y=p.side==1?clamp(p.y+b/l*speed*dt,312,495):clamp(p.y+b/l*speed*dt,45,228);
 }
 function rival(dt){
-  // Heads for the nearest shard
-  const goal=shards.filter(s=>s.side==-1).sort((a,b)=>dist(foe,a)-dist(foe,b))[0];
+  const goal=forage(foe,WALK.foe,want?(want.cost||want[5])-foe.mana:0);
   if(goal){const d=dist(foe,goal)||1;walk(foe,(goal.x-foe.x)/d,(goal.y-foe.y)/d,WALK.foe,dt)}
   think+=dt;
   if(think<.7)return;
@@ -178,14 +222,7 @@ function step(dt){
   for(const p of[you,foe]){
     p.mana+=dt/TRICKLE;
     p.shield-=dt;for(const k in p.cd)p.cd[k]-=dt;
-    if((p.shardIn-=dt)<=0){
-      p.shardIn=SHARD.every;
-      if(shards.filter(s=>s.side==p.side).length<SHARD.max)shards.push({x:30+Math.random()*300,y:(p.side==1?320:55)+Math.random()*165,side:p.side});
-    }
-    shards=shards.filter(s=>{
-      if(s.side!=p.side||p.mana>=10||dist(s,p)>SHARD.reach)return true;
-      p.mana+=SHARD.mana;
-    });
+    gather(p,dt);
     p.mana=Math.min(10,p.mana);
   }
   rival(dt);
@@ -220,9 +257,12 @@ function text(s,a,b,size=14,col='#fff'){x.fillStyle=col;x.font='700 '+size+'px s
 function disc(o,r,col){x.fillStyle=col;x.beginPath();x.arc(o.x,o.y,r,0,7);x.fill()}
 function circle(o,r,col,w){x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.arc(o.x,o.y,r,0,7);x.stroke()}
 function gem(s){
-  const r=9+Math.sin(last/300+s.x);disc(s,16,'#c77dff30');
-  x.beginPath();x.moveTo(s.x,s.y-r*1.3);x.lineTo(s.x+r*.8,s.y);x.lineTo(s.x,s.y+r*1.3);x.lineTo(s.x-r*.8,s.y);x.closePath();
-  x.fillStyle='#c77dff';x.fill();x.strokeStyle='#f3e3ff';x.lineWidth=1.5;x.stroke();
+  const swims=s.vx,r=(swims?8:6+s.value*3)+Math.sin(last/300+s.x*(swims?0:1)),col=swims?'#58e0ff':s.value>2?'#ffab5c':'#d9a679';
+  if(swims){x.strokeStyle='#58e0ff50';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(s.x,s.y);x.lineTo(s.x-Math.sign(s.vx)*20,s.y-Math.cos(s.age*3)*5);x.stroke()}
+  disc(s,r+6,col+'30');
+  x.beginPath();x.moveTo(s.x,s.y-r*1.3);x.lineTo(s.x+r*.9,s.y);x.lineTo(s.x,s.y+r*1.3);x.lineTo(s.x-r*.9,s.y);x.closePath();
+  x.fillStyle=col;x.fill();x.strokeStyle='#fff8';x.lineWidth=1.5;x.stroke();
+  if(!swims)text(s.value,s.x,s.y+1,7+s.value*2,'#3b2110');
 }
 function creature(u){
   const mine=u.side==1,heavy=u.r>=HEAVY;
@@ -251,7 +291,7 @@ function draw(){
   x.fillStyle='#263048';x.fillRect(0,0,360,270);x.fillStyle='#2b4034';x.fillRect(0,270,360,270);
   if(!playing){
     text('Choose your wizard',180,215,24);text('The other one is your rival',180,248);
-    gem({x:180,y:292});text('Grab Primal Shards for mana',180,325);return;
+    gem({x:72,y:305,value:3});text('Dinosaur: let fossils grow',200,305);gem({x:72,y:345,value:1,vx:1,age:0});text('Shark: chase the schools',194,345);return;
   }
   if(flash){x.globalAlpha=flash.t*.35;x.fillStyle=flash.col;x.fillRect(0,0,360,540);x.globalAlpha=1}
   if(shake>0&&!over)x.translate(Math.sin(last/18)*shake*9,Math.cos(last/23)*shake*9);
@@ -261,7 +301,7 @@ function draw(){
   }
   // Heavy creatures go underneath, so small ones stay visible in a crowd
   for(const u of [...units].sort((a,b)=>b.r-a.r))creature(u);
-  for(const p of puffs){x.globalAlpha=p.t/.4;text(p.icon||'💨',p.x,p.y,26);x.globalAlpha=1}
+  for(const p of puffs){x.globalAlpha=Math.min(1,p.t/.4);text(p.icon||'💨',p.x,p.y,p.size||26);x.globalAlpha=1}
   for(const r of rings){x.globalAlpha=r.t/.4;circle(r,BLAST.radius*(1-r.t/.4*.7),r.side==1?'#9db8ff':'#ff9aa6',7);x.globalAlpha=1}
   for(const p of[you,foe]){
     disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
@@ -270,7 +310,7 @@ function draw(){
   x.setTransform(SHARP,0,0,SHARP,0,0);
   text('♥ '+Math.ceil(Math.max(0,foe.hp)),180,20,18,'#ff8d99');text('♥ '+Math.ceil(Math.max(0,you.hp)),38,523,18);text(Math.floor(you.mana),88,523,18,'#5fd0ff');
   for(let i=0;i<10;i++){x.fillStyle=i<Math.floor(you.mana)?'#5fd0ff':'#ffffff30';x.fillRect(106+i*24.5,516,21,14)}
-  if(clock<5&&!flash&&!over)text('Grab Primal Shards for mana',180,285,15,'#e3c2ff');
+  if(clock<5&&!flash&&!over)text(you.gather.hint,180,285,15,'#e3c2ff');
   if(flash)text(flash.text,180,255,28,flash.col);
   if(over){text(over,180,255,40);return}
   you.cards.forEach((card,i)=>you.buttons[i].classList.toggle('off',you.mana<card[5]));
