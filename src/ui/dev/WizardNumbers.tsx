@@ -1,12 +1,15 @@
+import { Fragment } from 'react'
 import { useGame } from '../../game/store'
 import type { WizardName } from '../../sim/config'
 import { CARD_SPECS, inGroup, tunable } from '../../sim/tunables'
 import { NumberField, NumberRow } from './NumberRow'
 import { useDev } from './state'
 
+const GATHERS = { fossil: '🦴 Fossils', school: '💎 Shard schools', crop: '🌽 Crops', ore: '⛏️ Ore rocks' }
+
 /** Creatures side by side to compare, with the full story of whichever number was touched last above them */
 export function WizardNumbers({ wizard }: { wizard: WizardName }) {
-  const { cards, spell, gather } = useGame((s) => s.config).wizards[wizard], base = `wizards.${wizard}.`
+  const { cards, spells, passive, gather } = useGame((s) => s.config).wizards[wizard], base = `wizards.${wizard}.`
   const at = (card: string, stat: string) => tunable(`${base}cards.${card}.${stat}`)!
   const picked = useDev((s) => s.picked[wizard]) ?? at(cards[0].name, 'hp').path
   const pick = (path: string) => useDev.setState((s) => ({ picked: { ...s.picked, [wizard]: path } }))
@@ -29,9 +32,13 @@ export function WizardNumbers({ wizard }: { wizard: WizardName }) {
           ))}
         </tbody>
       </table>
-      <h4>{spell.icon} {spell.name}</h4>
-      {rest.filter((t) => t.of).map((t) => <NumberRow key={t.path} tunable={t} />)}
-      <h4>{gather.style === 'fossil' ? '🦴 Fossils' : '💎 Shard schools'}</h4>
+      {[...spells, passive].map(({ name, icon }) => (
+        <Fragment key={name}>
+          <h4>{icon} {name}</h4>
+          {rest.filter((t) => t.of === name).map((t) => <NumberRow key={t.path} tunable={t} />)}
+        </Fragment>
+      ))}
+      <h4>{GATHERS[gather.style]}</h4>
       {rest.filter((t) => !t.of).map((t) => <NumberRow key={t.path} tunable={t} />)}
     </>
   )

@@ -1,11 +1,14 @@
-import type { Config, WizardName } from './config'
+import type { Config, GatherDef, SpellEffect, WizardName } from './config'
 
 /** 1 is you (bottom of the arena, walking up), -1 is the rival */
 export type Side = 1 | -1
 export interface Point { x: number; y: number }
 
-/** Something a wizard can spend mana on: a card's index, or its spell */
-export type Order = number | 'spell'
+/** Something a wizard can spend mana on: a creature's index, or 's' and a spell's index */
+export type Order = number | `s${number}`
+export const spellOrder = (i: number): Order => `s${i}`
+/** Which spell an order is, or -1 for a creature */
+export const spellIndex = (o: Order) => (typeof o === 'string' ? Number(o.slice(1)) : -1)
 
 export interface Casting {
   what: Order
@@ -33,7 +36,7 @@ export interface Wizard extends Point {
   /** Seconds until a charging shockwave goes off */
   blastIn: number
   hurtT: number
-  cd: { shield: number; blast: number; spell: number }
+  cd: { shield: number; blast: number; spells: number[] }
   shardIn: number
   /** Played by the computer */
   auto: boolean
@@ -41,6 +44,9 @@ export interface Wizard extends Point {
 }
 
 export interface Flight { x: number; y: number; t: number; far: number; time: number; tx: number; ty: number }
+
+/** A spell still working on a creature */
+export interface Spelled { left: number; power: number; name: string; icon: string; col: string }
 
 export interface Unit extends Point {
   id: number
@@ -62,9 +68,13 @@ export interface Unit extends Point {
   cd: number
   /** Seconds of wind-up left before its blow lands */
   swing: number
-  /** Seconds of each spell effect left */
-  fast: number
-  tough: number
+  spells: Partial<Record<SpellEffect, Spelled>>
+  /** Seconds until its wizard's passive next heals it */
+  mend: number
+  /** Extra damage it has picked up from its wizard's passive */
+  grudge: number
+  /** Set only on a decoy, which stands still, never attacks and draws enemies from this far */
+  decoy?: { lure: number; left: number }
   fly: Flight | null
   target: Unit | Wizard | null
   /** A throw waiting for its own blow to land first */
@@ -76,14 +86,20 @@ export interface Unit extends Point {
   hitT: number
 }
 
+/** A boulder on its way across the field */
+export interface Roller extends Point { id: number; side: Side; r: number; dmg: number; roll: number; push: number; name: string; hit: number[] }
+
 export interface Shard extends Point {
   id: number
+  style: GatherDef['style']
   side: Side
   value: number
   age: number
   /** Set only for shards that swim */
   vx?: number
   row?: number
+  /** Seconds spent chipping at a rock since the last mana came off */
+  dug?: number
 }
 
 /** Visual effects. The rules never read these, apart from `freeze` on the match */
@@ -124,7 +140,7 @@ export interface SideStats {
   shields: number
   blasts: number
   spells: number
-  /** Keyed by creature name, plus 'Shockwave' */
+  /** Keyed by creature name, plus 'Shockwave' and spells that did damage */
   byCard: Record<string, CardStats>
 }
 
@@ -146,6 +162,7 @@ export interface Match {
   foe: Wizard
   units: Unit[]
   shards: Shard[]
+  rollers: Roller[]
   winner: 'you' | 'foe' | null
   clock: number
   /** Seconds left of the whole fight holding still after a blow */

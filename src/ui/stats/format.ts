@@ -13,6 +13,9 @@ export function cardNamed(c: Config, name: string): CardDef | undefined {
   return WIZARDS.flatMap((w) => c.wizards[w].cards).find((d) => d.name === name)
 }
 
+/** Icon for anything that can do damage */
+export const iconNamed = (c: Config, name: string) => cardNamed(c, name)?.icon ?? WIZARDS.flatMap((w) => c.wizards[w].spells).find((d) => d.name === name)?.icon ?? '💥'
+
 /** At most `count` round steps covering 0 to max */
 export function ticks(max: number, count: number, steps: number[]): number[] {
   const by = steps.find((s) => max / s <= count) ?? max / count
@@ -29,9 +32,10 @@ export function changes(config: Config): string[] {
     if (now && typeof now === 'object' && was && typeof was === 'object') {
       const a = now as Record<string, unknown>, b = was as Record<string, unknown>
       for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (!(key in b)) continue // a setting that no longer exists
         const named = (a[key] as { name?: string } | undefined)?.name
         // "wizards" and "cards" say nothing the names beside them don't
-        walk(a[key], b[key], key === 'wizards' || key === 'cards' ? path : [...path, named ?? (path.length || !(key in DEFAULT_CONFIG.wizards) ? words(key) : key)])
+        walk(a[key], b[key], key === 'wizards' || key === 'cards' || key === 'spells' ? path : [...path, named ?? (path.length || !(key in DEFAULT_CONFIG.wizards) ? words(key) : key)])
       }
     } else if (now !== was) out.push(`${path.join(', ')}: ${was ?? 'none'} → ${now ?? 'none'}`)
   }

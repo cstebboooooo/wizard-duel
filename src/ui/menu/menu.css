@@ -5,44 +5,38 @@
 
 /* ---- Title screen ---- */
 .m-menu { height: 100dvh; display: flex; flex-direction: column; overflow: hidden auto }
-.m-head { flex: none; padding: clamp(14px, 3vh, 34px) 20px clamp(12px, 2.4vh, 26px); text-align: center }
-.m-head h1 { margin: 0; font-size: clamp(38px, min(8vh, 7vw), 84px); font-weight: 900; line-height: 1; letter-spacing: -.035em }
-.m-head p { margin: 8px 0 0; color: var(--muted); font-size: clamp(15px, 2vh, 19px) }
+.m-head { flex: none; display: grid; justify-items: center; gap: clamp(8px, 1.6vh, 16px); padding: clamp(10px, 3vh, 34px) 16px 0; text-align: center }
+.m-head h1 { margin: 0; font-size: clamp(32px, min(7vh, 7vw), 76px); font-weight: 900; line-height: 1; letter-spacing: -.035em }
+.m-rival { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 14px; color: var(--muted) }
+.m-rival b { color: var(--text) }
+.m-rival > div { display: flex; gap: 6px }
+.m-rival button { width: 44px; height: 40px; padding: 0; background: var(--surface-2); font-size: 22px; line-height: 1 }
+.m-rival button[aria-pressed=true] { background: var(--foe) }
+.m-ask { flex: none; margin: clamp(8px, 2vh, 20px) 0 8px; text-align: center; font-weight: 700 }
 
-.m-tuned { flex: none; align-self: center; display: flex; align-items: center; gap: 14px; margin: 0 16px 14px; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: #4a3a12; box-shadow: inset 0 0 0 1px #ffd45466; font-size: 14px }
+.m-tuned { flex: none; align-self: center; display: flex; align-items: center; gap: 14px; margin: 12px 16px 0; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: #4a3a12; box-shadow: inset 0 0 0 1px #ffd45466; font-size: 14px }
 .m-tuned button { flex: none; background: var(--gold); color: #2a1f00; padding: 8px 12px }
 
-/* Two halves of the arena, facing each other across a slanted line */
-.m-picks { --slant: clamp(40px, 7vw, 120px); flex: 1 0 auto; display: flex }
-.m-pick { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: clamp(10px, 2.2vh, 24px); padding: clamp(8px, 2vh, 24px) 24px clamp(16px, 3.4vh, 36px); border-radius: 0; color: var(--text); font: 400 16px/1.35 system-ui; transition: filter .15s }
-.m-pick.m-fossil { background: #2b4034; margin-right: calc(var(--slant) / -2 + 3px); padding-right: var(--slant); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%) }
-.m-pick.m-school { background: #263048; margin-left: calc(var(--slant) / -2 + 3px); padding-left: var(--slant); clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%) }
-.m-hero { align-self: center; font-size: clamp(90px, min(21vh, 19vw), 300px); line-height: 1.1; filter: drop-shadow(0 14px 0 #0003); transition: transform .2s cubic-bezier(.2, 1.6, .5, 1) }
-.m-fossil .m-hero { transform: scaleX(-1) }
-.m-about { display: grid; justify-items: center; gap: clamp(8px, 1.8vh, 18px); min-width: 0; width: 100% }
-.m-title { display: flex; align-items: baseline; gap: 12px }
-.m-name { font-size: clamp(26px, 4.6vh, 46px); font-weight: 800; line-height: 1; letter-spacing: -.02em }
-.m-played { color: #ffffffb8; font-size: 15px }
-.m-lineup { display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 1.3vw, 22px) }
-.m-creature { display: grid; justify-items: center; gap: 6px; font-size: 14px; white-space: nowrap }
-.m-disc { --unit: clamp(1.4px, min(.25vh, .15vw), 2.8px); display: grid; place-items: center; width: calc(var(--size) * 2 * var(--unit)); height: calc(var(--size) * 2 * var(--unit)); border-radius: 50%; background: #0b0f1859; font-size: calc(var(--size) * 1.45 * var(--unit)); line-height: 1 }
-.m-ways { display: grid; gap: 5px; font-size: clamp(14px, 1.9vh, 17px); text-align: left }
-.m-ways > span { display: flex; align-items: center; gap: 10px }
-.m-ways i { flex: none; width: 24px; font-style: normal; text-align: center }
-.m-gem { height: 20px; background: #58e0ff; clip-path: polygon(50% 0, 82% 50%, 50% 100%, 18% 50%) }
-.m-fossil .m-gem { background: #ffab5c }
-.m-play { display: inline-flex; align-items: center; padding: 13px 22px; border-radius: 999px; background: var(--accent); color: #10151f; font-size: 17px; font-weight: 800 }
+/* One card a wizard: four across, or two by two on a phone */
+.m-picks { flex: 1 0 auto; align-content: center; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(100%, 1240px); margin: 0 auto; padding: 0 16px }
+.m-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 18px 14px 16px; color: var(--text); font: 400 15px/1.35 system-ui; transition: filter .15s }
+.m-fossil { background: #2f4a3a }
+.m-school { background: #24405c }
+.m-crop { background: #57461f }
+.m-ore { background: #4a3f4f }
+.m-hero { font-size: clamp(64px, 12vh, 120px); line-height: 1.1; transition: transform .2s cubic-bezier(.2, 1.6, .5, 1) }
+.m-title { display: grid; justify-items: center; gap: 4px }
+.m-name { font-size: 26px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-align: center }
+.m-played { color: #ffffffb8; font-size: 13px }
+.m-about { display: grid; justify-items: center; gap: 8px; width: 100% }
+.m-row { display: flex; gap: 8px; font-size: 26px; line-height: 1.2 }
+.m-row i { font-style: normal }
+.m-spells { padding: 3px 10px; border-radius: 999px; background: #0b0f1859; font-size: 19px }
+.m-passive { color: #ffffffd0; font-size: 14px }
+.m-passive b { display: block; color: #fff }
+.m-play { margin-top: auto; display: inline-flex; align-items: center; padding: 10px 26px; border-radius: 999px; background: #fff; color: #10151f; font-size: 16px; font-weight: 800 }
 .m-play kbd { background: #10151f26; box-shadow: none; font-weight: 800 }
-.m-pick:hover:not(:disabled), .m-pick:focus-visible { filter: brightness(1.13) }
-.m-pick:focus-visible { outline: none }
-.m-pick:focus-visible .m-play { outline: 3px solid #fff; outline-offset: 3px }
 .m-pick:hover .m-hero, .m-pick:focus-visible .m-hero { transform: scale(1.06) }
-.m-fossil:hover .m-hero, .m-fossil:focus-visible .m-hero { transform: scale(-1.06, 1.06) }
-
-@media (min-width: 901px) {
-  .m-menu:has(.m-tuned) .m-hero { font-size: clamp(64px, min(17vh, 19vw), 300px) }
-  @media (max-height: 720px) { .m-menu .m-hero, .m-menu:has(.m-tuned) .m-hero { font-size: max(56px, 13vh) } }
-}
 
 .m-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)) }
 .m-account { display: flex; align-items: baseline; gap: 12px; margin-right: auto; background: none; box-shadow: inset 0 0 0 1px var(--line) }
@@ -50,22 +44,21 @@
 .m-dev { background: none; color: var(--muted); font-weight: 500; padding-right: 0 }
 
 @media (max-width: 900px) {
-  .m-picks { --slant: 26px; --inset: max(14px, 50vw - 250px); flex-direction: column }
-  .m-pick { grid-template: auto / auto 1fr auto; align-content: center; align-items: center; gap: 10px 12px; padding: 10px var(--inset) }
-  .m-pick.m-fossil { margin: 0 0 calc(var(--slant) / -2 + 2px); padding: 10px var(--inset) calc(var(--slant) + 4px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--slant)), 0 100%) }
-  .m-pick.m-school { margin: calc(var(--slant) / -2 + 2px) 0 0; padding: calc(var(--slant) + 8px) var(--inset) 12px; clip-path: polygon(0 var(--slant), 100% 0, 100% 100%, 0 100%) }
-  .m-hero { font-size: clamp(56px, 9.5vh, 96px) }
-  .m-about { display: contents }
-  .m-title { grid-area: 1 / 2; justify-self: start; flex-direction: column; align-items: flex-start; gap: 4px }
-  .m-lineup, .m-ways { grid-column: 1 / -1 }
-  .m-play { grid-area: 1 / 3; padding: 11px 22px }
-  .m-play-who, .m-menu .m-play kbd { display: none }
-  .m-ways { justify-self: start; padding-left: 4px }
-  .m-disc { --unit: 1.25px }
+  .m-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 10px }
+  .m-pick { display: grid; grid-template: auto auto 1fr / auto auto; place-content: stretch center; align-items: center; gap: 6px 8px; padding: 10px 8px; font-size: 13px; line-height: 1.3 }
+  .m-hero { font-size: 38px }
+  .m-title { justify-items: start }
+  .m-name { font-size: 19px; text-align: left }
+  .m-played { font-size: 12px }
+  .m-about, .m-play { grid-column: 1 / -1 }
+  .m-about { gap: 5px; align-content: start; align-self: start }
+  .m-row { font-size: 22px; gap: 6px } .m-spells { font-size: 16px }
+  .m-line { font-size: 12px } .m-line:not(.m-passive) { display: none }
+  .m-play { justify-self: center; align-self: end; margin: 0; padding: 6px 24px; font-size: 15px } .m-menu .m-play kbd { display: none }
+  .m-rival b { display: none }
   .m-bar { flex-wrap: wrap; justify-content: center; gap: 8px; padding-inline: 12px }
   .m-account { flex: 1 0 100%; justify-content: space-between }
   .m-bar > button:not(.m-account) { padding-inline: 12px }
-  .m-tuned { margin-bottom: 10px }
 }
 
 /* ---- Pause ---- */

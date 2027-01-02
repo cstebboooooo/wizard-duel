@@ -39,7 +39,7 @@ export function pose(u: Unit, cfg: Config, time: number) {
 /** Where something is drawn and how big, for ringing it and for finding it under the pointer */
 export function outline(o: Thing, cfg: Config, time: number) {
   if ('max' in o) { const P = pose(o, cfg, time); return { x: P.x, y: P.y, r: o.r * P.size } }
-  return { x: o.x, y: o.y, r: 'maxHp' in o ? (o.shield > 0 ? 33 : o.r) : o.vx ? 13 : 8 + o.value * 3 }
+  return { x: o.x, y: o.y, r: 'maxHp' in o ? (o.shield > 0 ? 33 : o.r) : o.style === 'school' ? 13 : o.style === 'crop' ? 15 : o.style === 'ore' ? 20 : 8 + o.value * 3 }
 }
 
 export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitboxes, numbers = true, hover }: View) {
@@ -55,7 +55,30 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
   function disc(o: Point, r: number, col: string) { x.fillStyle = col; x.beginPath(); x.arc(o.x, o.y, r, 0, 7); x.fill() }
   function circle(o: Point, r: number, col: string, w: number) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(o.x, o.y, r, 0, 7); x.stroke() }
 
+  function crop(s: Shard) {
+    const g = defOf(m, wizardOf(m, s.side)).gather
+    if (g.style !== 'crop') return
+    const k = clamp(s.age / (g.ripe || 1), 0, 1), left = g.ripe + g.keep - s.age, ripe = k === 1
+    x.fillStyle = '#5a3d24'; x.beginPath(); x.ellipse(s.x, s.y + 9, 14, 6, 0, 0, 7); x.fill()
+    if (ripe) disc(s, 16, '#ffd45430')
+    if (ripe && left < 3) x.globalAlpha = 0.55 + 0.45 * Math.sin(time / 90) // about to wilt
+    text(ripe ? '🌽' : '🌱', s.x, s.y, ripe ? 24 + Math.sin(time / 250 + s.x) : 11 + k * 9)
+    x.globalAlpha = 1
+  }
+
+  function rock(s: Shard) {
+    const g = defOf(m, wizardOf(m, s.side)).gather, k = g.style === 'ore' ? (s.dug ?? 0) / g.dig : 0, R = 15 + Math.min(4, s.value)
+    if (g.style === 'ore') circle(s, cfg.pickup, '#ffffff1c', 1.5) // stand inside this to mine
+    x.fillStyle = '#7b7688'; x.strokeStyle = '#a7a2b5'; x.lineWidth = 2; x.beginPath()
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + s.id, d = R * (i % 2 ? 0.86 : 1); x.lineTo(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d) }
+    x.closePath(); x.fill(); x.stroke()
+    text(s.value, s.x, s.y + 1, 17, '#7df0c8')
+    if (k > 0) { x.strokeStyle = '#7df0c8'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.arc(s.x, s.y, R + 5, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); x.stroke() }
+  }
+
   function gem(s: Shard) {
+    if (s.style === 'crop') return crop(s)
+    if (s.style === 'ore') return rock(s)
     const swims = s.vx, r = (swims ? 8 : 6 + s.value * 3) + Math.sin(time / 300 + s.x * (swims ? 0 : 1))
     const col = swims ? '#58e0ff' : s.value > 2 ? '#ffab5c' : '#d9a679'
     if (swims) {
@@ -100,6 +123,7 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
   function burst(e: Match['fx']['bursts'][number]) {
     const k = 1 - e.t / e.time
     x.globalAlpha = 1 - k
+    if (e.icon && !e.dead) text(e.icon, e.x, e.y - 40 * Math.max(0, 0.3 - k), e.r)
     if (e.dead) { x.save(); x.translate(e.x, e.y - k * 20); x.rotate(k * 2); text(e.icon!, 0, 0, e.r * 1.35 * (1 + k * 0.5)); x.restore() }
     x.strokeStyle = e.dead ? '#ffd454' : '#fff'; x.lineWidth = e.r > 40 ? 5 : 3; x.lineCap = 'round'; x.beginPath()
     for (let i = 0; i < 9; i++) {
@@ -117,10 +141,17 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
       if (u.swing <= 0 && !u.fly) b -= Math.abs(Math.sin(time / 380)) * 3
     }
     const o = { x: a, y: b }
-    if (u.fast > 0 || u.tough > 0) disc(o, R + 3, defOf(m, wizardOf(m, u.side)).spell.col)
+    const spells = Object.values(u.spells)
+    if (spells.length) disc(o, R + 3, spells.at(-1)!.col)
     disc(o, R, u.hitT > 0 ? '#fff' : mine ? (heavy ? '#1d3794' : '#4f7cffcc') : heavy ? '#7d1024' : '#e0485acc')
     if (heavy) circle(o, R - 1, mine ? '#9db8ff' : '#ff6b7d', 2)
     x.save(); x.translate(a, b + 1); x.rotate(P.turn + (heavy ? Math.sin(time / 380) * 0.07 : 0)); text(u.icon, 0, 0, R * 1.35); x.restore()
+    spells.forEach((s, i) => text(s.icon, a + R * 0.85 - i * 17, b - R * 0.85, 15)) // what it's under
+  }
+
+  function boulder(b: Match['rollers'][number]) {
+    disc({ x: b.x, y: b.y + 5 }, b.r, '#0005')
+    x.save(); x.translate(b.x, b.y); x.rotate(time / 130); text('🪨', 0, 2, b.r * 1.9); x.restore()
   }
 
   x.setTransform(scale, 0, 0, scale, 0, 0)
@@ -137,6 +168,7 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
   for (const p of sides) if (p.casting) magic(p)
   // Heavy creatures go underneath, so small ones stay visible in a crowd
   for (const u of [...m.units].sort((a, b) => b.r - a.r)) creature(u)
+  m.rollers.forEach(boulder)
   fx.bursts.forEach(burst)
   for (const p of fx.puffs) { x.globalAlpha = Math.min(1, p.t / 0.4); text(p.icon ?? '💨', p.x, p.y, p.size ?? 26); x.globalAlpha = 1 }
   for (const r of fx.rings) { x.globalAlpha = Math.min(1, r.t / 0.4); circle(r, cfg.blast.radius * (1 - (r.t / 0.6) * 0.7), r.side === 1 ? '#9db8ff' : '#ff9aa6', 7); x.globalAlpha = 1 }
@@ -160,6 +192,10 @@ export function draw(x: CanvasRenderingContext2D, m: Match, { scale, time, hitbo
     text(Math.floor(you.mana), 88, 523, 18, '#5fd0ff')
     for (let i = 0; i < cfg.manaCap; i++) { const w = 245 / cfg.manaCap; x.fillStyle = i < Math.floor(you.mana) ? '#5fd0ff' : '#ffffff30'; x.fillRect(106 + i * w, 516, w - 3.5, 14) }
   }
-  if (m.clock < 5 && !fx.flash && !m.winner) text(defOf(m, you).gather.hint, 180, 285, 15, '#e3c2ff')
+  if (m.clock < 6 && !fx.flash && !m.winner) {
+    const { gather, passive } = defOf(m, you)
+    text(gather.hint, 180, 285, 15, '#e3c2ff')
+    text(`Passive: ${passive.icon} ${passive.name}`, 180, 307, 13, '#ffd454')
+  }
   if (fx.flash) text(fx.flash.text, 180, 255, 28, fx.flash.col)
 }

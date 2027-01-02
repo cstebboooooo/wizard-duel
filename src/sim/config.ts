@@ -1,7 +1,6 @@
 // Every number that shapes the game lives here. To rebalance, edit this file; to experiment first, use dev mode (` key).
 
-export type WizardName = 'Dinosaur' | 'Shark'
-export type SpellEffect = 'fast' | 'tough'
+export type WizardName = 'Dinosaur' | 'Shark' | 'Farmer' | 'Boulder Boy'
 
 export interface CardDef {
   name: string
@@ -23,16 +22,50 @@ export interface CardDef {
   arms: number
 }
 
-export interface SpellDef {
-  name: string
-  icon: string
-  cost: number
-  cooldown: number
-  /** 'fast' doubles walking speed, 'tough' halves damage taken, for every creature its wizard has out when cast */
-  effect: SpellEffect
-  time: number
-  col: string
-}
+/** What each spell does and the numbers it needs. "Yours" and "enemies" mean the creatures out when the cast ends */
+export type SpellRule =
+  /** Yours take this many times less damage */
+  | { effect: 'tough'; time: number; cut: number }
+  /** Yours walk this many times faster */
+  | { effect: 'fast'; time: number; boost: number }
+  /** Yours attack this many times as often */
+  | { effect: 'frenzy'; time: number; boost: number }
+  /** Yours gain armor for good */
+  | { effect: 'armor'; plates: number }
+  /** Your toughest creature grows for good */
+  | { effect: 'grow'; hp: number; dmg: number; size: number }
+  /** Enemies walk this many times slower */
+  | { effect: 'slow'; time: number; drag: number }
+  /** Enemies run home and can't attack */
+  | { effect: 'fear'; time: number }
+  /** Enemies are dragged together in their own half and can't move */
+  | { effect: 'whirl'; time: number }
+  /** Enemies lose all armor and can't move */
+  | { effect: 'quake'; time: number }
+  /** Lands on the enemy creature nearest your wizard */
+  | { effect: 'meteor'; dmg: number; radius: number }
+  /** Rolls straight ahead from your wizard over every enemy creature in the way */
+  | { effect: 'boulder'; dmg: number; roll: number; size: number; push: number }
+  /** Your own kind of mana turns up at once */
+  | { effect: 'bounty'; mana: number }
+  /** Takes mana from the rival */
+  | { effect: 'steal'; mana: number }
+  /** Stands in the field and draws enemies away */
+  | { effect: 'decoy'; hp: number; lure: number; time: number }
+export type SpellEffect = SpellRule['effect']
+export type SpellDef = { name: string; icon: string; cost: number; cooldown: number; col: string } & SpellRule
+
+/** Always on, and different for every wizard */
+export type PassiveRule =
+  /** A creature that survives being hurt hits harder from then on */
+  | { effect: 'grudge'; gain: number; top: number }
+  /** Extra damage to creatures that are already hurt */
+  | { effect: 'blood'; bonus: number }
+  /** Creatures get health back */
+  | { effect: 'mend'; every: number }
+  /** A creature that dies leaves the wizard's smallest one behind, with this much health */
+  | { effect: 'crumble'; hp: number }
+export type PassiveDef = { name: string; icon: string } & PassiveRule
 
 /** Each side gathers its own way, but should earn about the same */
 export type GatherDef =
@@ -40,11 +73,16 @@ export type GatherDef =
   | { style: 'fossil'; every: number; max: number; grow: number; top: number; hint: string }
   /** Shards swim across in groups of `size`, worth 1 mana each, and are gone if missed */
   | { style: 'school'; every: number; size: number; swim: number; hint: string }
+  /** Rows of `size` crops, worth 1 mana each once ripe, that wilt if left for `keep` seconds more */
+  | { style: 'crop'; every: number; size: number; ripe: number; keep: number; hint: string }
+  /** Rocks holding `size` mana. Standing at one chips off 1 mana every `dig` seconds */
+  | { style: 'ore'; every: number; max: number; size: number; dig: number; hint: string }
 
 export interface WizardDef {
   icon: string
   gather: GatherDef
-  spell: SpellDef
+  passive: PassiveDef
+  spells: SpellDef[]
   cards: CardDef[]
 }
 
@@ -80,6 +118,8 @@ export interface Config {
   heavy: number
   /** Seconds between the computer wizard's decisions */
   aiThink: number
+  /** How often the computer goes for a spell when it has a good one, 0 to 1 */
+  aiSpells: number
   wizards: Record<WizardName, WizardDef>
 }
 
@@ -105,12 +145,19 @@ export const DEFAULT_CONFIG: Config = {
   hitstop: { light: 0.07, heavy: 0.18 },
   heavy: 26,
   aiThink: 0.7,
+  aiSpells: 0.3,
   // Small creatures are quick and cheap but only nudge what they hit. Big ones are slow and throw it a long way
   wizards: {
     Dinosaur: {
       icon: '🦕',
-      gather: { style: 'fossil', every: 9, max: 3, grow: 7, top: 3, hint: 'Let fossils grow, then grab them' },
-      spell: { name: 'Stone Hide', icon: '🪨', cost: 3, cooldown: 20, effect: 'tough', time: 10, col: '#ffc94d' },
+      gather: { style: 'fossil', every: 10.5, max: 3, grow: 7, top: 3, hint: 'Let fossils grow, then grab them' },
+      passive: { name: 'Old Grudge', icon: '😤', effect: 'grudge', gain: 0.5, top: 1.5 },
+      spells: [
+        { name: 'Stone Hide', icon: '🧱', cost: 3, cooldown: 20, col: '#ffc94d', effect: 'tough', time: 10, cut: 2 },
+        { name: 'Mighty Roar', icon: '📣', cost: 3, cooldown: 28, col: '#ff9f5a', effect: 'fear', time: 3 },
+        { name: 'Meteor', icon: '☄️', cost: 4, cooldown: 24, col: '#ff6b3d', effect: 'meteor', dmg: 4, radius: 60 },
+        { name: 'Dig Site', icon: '🦴', cost: 1, cooldown: 40, col: '#e0b48a', effect: 'bounty', mana: 2 },
+      ],
       cards: [
         //   name            icon  speed dmg  hp cost walk size armor arms
         card('Stegosaurus', '🦎', 4, 0.5, 4, 1, 34, 14),
@@ -121,8 +168,14 @@ export const DEFAULT_CONFIG: Config = {
     },
     Shark: {
       icon: '🦈',
-      gather: { style: 'school', every: 21, size: 4, swim: 60, hint: 'Chase the shard schools' },
-      spell: { name: 'High Tide', icon: '🌊', cost: 3, cooldown: 20, effect: 'fast', time: 10, col: '#4dffe1' },
+      gather: { style: 'school', every: 20, size: 4, swim: 60, hint: 'Chase the shard schools' },
+      passive: { name: 'Blood in the Water', icon: '🩸', effect: 'blood', bonus: 0.5 },
+      spells: [
+        { name: 'High Tide', icon: '🌊', cost: 3, cooldown: 20, col: '#4dffe1', effect: 'fast', time: 10, boost: 2 },
+        { name: 'Frenzy', icon: '🦷', cost: 3, cooldown: 24, col: '#ff5f7a', effect: 'frenzy', time: 12, boost: 2 },
+        { name: 'Whirlpool', icon: '🌀', cost: 4, cooldown: 30, col: '#5aa8ff', effect: 'whirl', time: 3.5 },
+        { name: 'Plunder', icon: '🏴‍☠️', cost: 1, cooldown: 25, col: '#c9d4ee', effect: 'steal', mana: 2 },
+      ],
       cards: [
         //   name           icon  speed dmg hp cost walk size armor arms
         card('Fish', '🐟', 7, 1, 4, 1, 38, 13),
@@ -131,11 +184,48 @@ export const DEFAULT_CONFIG: Config = {
         card('Pirate Ship', '⛵', 3, 6, 13, 7, 16, 32, 1),
       ],
     },
+    Farmer: {
+      icon: '🧑‍🌾',
+      gather: { style: 'crop', every: 17, size: 3, ripe: 6, keep: 9, hint: 'Harvest crops once they ripen' },
+      passive: { name: 'Home Cooking', icon: '🥧', effect: 'mend', every: 7 },
+      spells: [
+        { name: 'Growth Spurt', icon: '🥕', cost: 3, cooldown: 20, col: '#ffab5c', effect: 'grow', hp: 4, dmg: 1, size: 4 },
+        { name: 'Mud Pit', icon: '🟤', cost: 3, cooldown: 24, col: '#b5793f', effect: 'slow', time: 9, drag: 2 },
+        { name: 'Scarecrow', icon: '🎃', cost: 2, cooldown: 25, col: '#ffd454', effect: 'decoy', hp: 6, lure: 170, time: 20 },
+        { name: 'Rain Dance', icon: '🌧️', cost: 1, cooldown: 40, col: '#8fd3ff', effect: 'bounty', mana: 3 },
+      ],
+      cards: [
+        //   name       icon  speed dmg hp cost walk size armor arms
+        card('Chicken', '🐔', 8, 1, 4, 1, 40, 13),
+        card('Pig', '🐷', 5, 1, 9, 2, 27, 18),
+        card('Bull', '🐂', 4, 3, 10, 4, 31, 23),
+        card('Tractor', '🚜', 3, 5, 14, 7, 17, 32, 1),
+      ],
+    },
+    'Boulder Boy': {
+      icon: '🗿',
+      gather: { style: 'ore', every: 17, max: 2, size: 3, dig: 1.6, hint: 'Stand at a rock to mine it' },
+      passive: { name: 'Chip Off the Old Block', icon: '🪨', effect: 'crumble', hp: 2 },
+      spells: [
+        { name: 'Hard Hats', icon: '⛑️', cost: 3, cooldown: 24, col: '#ffd60a', effect: 'armor', plates: 1 },
+        { name: 'Earthquake', icon: '💢', cost: 4, cooldown: 30, col: '#d98b5f', effect: 'quake', time: 2.5 },
+        { name: 'Big Boulder', icon: '🎳', cost: 3, cooldown: 18, col: '#c2b8a8', effect: 'boulder', dmg: 3, roll: 150, size: 26, push: 140 },
+        { name: 'Mother Lode', icon: '⛏️', cost: 1, cooldown: 40, col: '#7df0c8', effect: 'bounty', mana: 3 },
+      ],
+      cards: [
+        //   name           icon  speed dmg hp cost walk size armor arms
+        card('Pebble', '🪨', 4, 1, 4, 1, 30, 13),
+        card('Boulderback', '🐢', 4, 1.5, 5, 2, 19, 18, 2),
+        card('Mountain Ram', '🐏', 3, 3, 8, 3, 28, 21),
+        card('Volcano', '🌋', 2, 5, 12, 7, 14, 33, 1, 2),
+      ],
+    },
   },
 }
 
 export const WIZARDS = Object.keys(DEFAULT_CONFIG.wizards) as WizardName[]
-export const rivalOf = (w: WizardName): WizardName => WIZARDS.find((n) => n !== w)!
+/** A random opponent, never the same wizard */
+export const surpriseFor = (w: WizardName, rng = Math.random): WizardName => { const all = WIZARDS.filter((n) => n !== w); return all[Math.floor(rng() * all.length)] }
 
 export const windupTime = (c: Config, size: number) => c.windup.base + size * c.windup.perSize
 export const pushDistance = (c: Config, size: number) => c.push.base + (size - 13) * c.push.perSize

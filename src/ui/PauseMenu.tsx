@@ -1,7 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { session } from '../game/session'
 import { useGame } from '../game/store'
-import { rivalOf, type WizardName } from '../sim/config'
+import type { WizardName } from '../sim/config'
 import './menu/menu.css'
 import { useDialog } from './menu/useDialog'
 
@@ -23,7 +23,7 @@ function LookingPill({ onMenu }: { onMenu: () => void }) {
 }
 
 function PauseSheet({ onLook }: { onLook: () => void }) {
-  const hero = useGame((s) => s.hero)!, { ref, trapTab } = useDialog<HTMLDivElement>()
+  const hero = useGame((s) => s.hero)!, rival = useGame((s) => s.rival)!, { ref, trapTab } = useDialog<HTMLDivElement>()
   const onKeyDown = (e: KeyboardEvent) => {
     trapTab(e)
     const way = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
@@ -41,7 +41,7 @@ function PauseSheet({ onLook }: { onLook: () => void }) {
             <button className="quiet" onClick={onLook}>Look at the field</button>
             <button className="quiet" onClick={() => session.openPanel('codex')}>Guide</button>
             <button className="quiet" onClick={session.restart}>Restart</button>
-            <button className="quiet" onClick={session.switchSides}>Switch to {rivalOf(hero)}</button>
+            <button className="quiet" onClick={session.switchSides}>Switch to {rival}</button>
             <button className="quiet" onClick={session.quit}>Quit to menu</button>
           </div>
           <Controls hero={hero} />
@@ -52,13 +52,14 @@ function PauseSheet({ onLook }: { onLook: () => void }) {
 }
 
 function Controls({ hero }: { hero: WizardName }) {
-  const { spell, cards } = useGame((s) => s.config).wizards[hero]
+  const { spells, cards } = useGame((s) => s.config).wizards[hero]
   const keys: [string[], string][] = [
     [['W', 'A', 'S', 'D'], 'Walk, or use the arrows'],
     [cards.map((_, i) => String(i + 1)), 'Summon'],
     [['Q'], 'Shield'],
     [['E'], 'Shockwave'],
-    [['R'], spell.name],
+    [spells.map((_, i) => String(i + 5)), 'Cast a spell'],
+    [['R'], 'Creatures or spells'],
     [['P', 'Esc'], 'Pause and resume'],
     [['F'], 'Full screen'],
     [['`'], 'Dev mode'],

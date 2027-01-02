@@ -2,7 +2,7 @@ import { type KeyboardEvent, useState } from 'react'
 import { session } from '../game/session'
 import { useGame } from '../game/store'
 import { type Config, type WizardName, WIZARDS } from '../sim/config'
-import { describeBlast, describeCard, describeMana, describeShield, describeSpell } from '../sim/describe'
+import { describeBlast, describeCard, describeMana, describePassive, describeShield, describeSpell } from '../sim/describe'
 import { CompareTable } from './menu/CompareTable'
 import './menu/menu.css'
 import { Rules } from './menu/Rules'
@@ -10,7 +10,7 @@ import { useDialog } from './menu/useDialog'
 import { DescriptionView } from './Tooltip'
 
 type Tab = WizardName | 'both' | 'compare' | 'rules'
-const SHARED: [Tab, string][] = [['both', 'Both wizards'], ['compare', 'Compare creatures'], ['rules', 'Rules you can’t see']]
+const SHARED: [Tab, string][] = [['both', 'Every wizard'], ['compare', 'Compare creatures'], ['rules', 'Rules you can’t see']]
 
 /** What everything does. Written from the live numbers, so it follows dev mode changes */
 export function Codex() {
@@ -60,7 +60,8 @@ function Page({ tab, config }: { tab: Tab; config: Config }) {
   return (
     <>
       <Entries title="Creatures" list={config.wizards[tab].cards.map((c) => describeCard(config, c))} />
-      <Entries title="Spell and mana" list={[describeSpell(config, tab), describeMana(config, tab)]} />
+      <Entries title="Spells" list={config.wizards[tab].spells.map((s) => describeSpell(config, tab, s))} />
+      <Entries title="Passive and mana" list={[describePassive(config, tab), describeMana(config, tab)]} />
     </>
   )
 }

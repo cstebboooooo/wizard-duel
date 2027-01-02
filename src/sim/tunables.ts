@@ -1,6 +1,6 @@
 // Every number in Config as data, so dev mode can show it, search it, limit it and share it.
-// Creatures are addressed by name (wizards.Shark.cards.Fish.dmg), so saved versions survive the cards being reordered
-import { type CardDef, type Config, DEFAULT_CONFIG, type GatherDef, type SpellDef, WIZARDS, type WizardName } from './config'
+// Creatures and spells are addressed by name (wizards.Shark.cards.Fish.dmg), so saved versions survive the cards being reordered
+import { type CardDef, type Config, DEFAULT_CONFIG, type GatherDef, type PassiveRule, type SpellRule, WIZARDS, type WizardName } from './config'
 
 interface Spec {
   label: string
@@ -66,6 +66,7 @@ const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
   },
   'Computer player': {
     aiThink: t('Time between decisions', 'Lower makes the computer react faster', 'seconds', 0.05, 5, 0.05),
+    aiSpells: t('Love of spells', 'How often it picks a useful spell over a creature. 0 is never, 1 is always', '', 0, 1, 0.05),
   },
 }
 
@@ -82,10 +83,46 @@ export const CARD_SPECS: Record<Exclude<keyof CardDef, 'name' | 'icon'>, Spec> =
 }
 
 type NumbersOf<T> = Exclude<{ [K in keyof T]: T[K] extends number ? K : never }[keyof T], undefined>
-const SPELL_SPECS: Record<NumbersOf<SpellDef>, Spec> = {
+const SPELL_SPECS = {
   cost: t('Cost', 'Mana to cast it', 'mana', 0, 20, 1),
   cooldown: t('Cooldown', 'Time before it can be cast again', 'seconds', 0.5, 60, 0.5),
-  time: t('Lasts', 'How long creatures keep the effect', 'seconds', 0.5, 60, 0.5),
+}
+const lasts = t('Lasts', 'How long creatures keep the effect', 'seconds', 0.5, 60, 0.5)
+const EFFECT_SPECS: { [E in SpellRule['effect']]: Record<NumbersOf<Extract<SpellRule, { effect: E }>>, Spec> } = {
+  tough: { time: lasts, cut: t('Damage divided by', '2 means creatures take half', '', 1, 10, 0.5) },
+  fast: { time: lasts, boost: t('Walking speed', 'Times faster than normal', 'times', 1, 5, 0.25) },
+  frenzy: { time: lasts, boost: t('Attack speed', 'Times more often than normal', 'times', 1, 5, 0.25) },
+  armor: { plates: t('Armor given', 'Added to every creature out, for good', 'hits', 1, 10, 1) },
+  grow: {
+    hp: t('Health gained', 'Added to the toughest creature out, for good', 'health', 0, 30, 1),
+    dmg: t('Damage gained', 'Added to every blow it lands', 'health', 0, 10, 0.5),
+    size: t('Size gained', 'Bigger throws further but winds up slower', 'radius', 0, 20, 1),
+  },
+  slow: { time: lasts, drag: t('Speed divided by', '2 means enemies walk half as fast', '', 1, 10, 0.5) },
+  fear: { time: lasts },
+  whirl: { time: lasts },
+  quake: { time: lasts },
+  meteor: { dmg: t('Damage', 'To every enemy creature it hits', 'health', 0, 20, 0.5), radius: t('Radius', 'How far around the target it hits', 'distance', 10, 300, 5) },
+  boulder: {
+    dmg: t('Damage', 'To every enemy creature in its way', 'health', 0, 20, 0.5),
+    roll: t('Rolling speed', 'Slower gives enemies time to walk into it', 'per second', 30, 600, 10),
+    size: t('Size', 'Wider catches more', 'radius', 10, 80, 1),
+    push: t('Throw', 'How far it throws whatever survives', 'distance', 0, 400, 10),
+  },
+  bounty: { mana: t('Mana', 'How much appears, still to be collected', 'mana', 1, 10, 1) },
+  steal: { mana: t('Mana', 'The most it can take', 'mana', 1, 10, 1) },
+  decoy: {
+    hp: t('Health', 'Damage it can take', 'health', 1, 40, 1),
+    lure: t('Seen from', 'How far away it draws enemy creatures', 'distance', 20, 500, 5),
+    time: t('Stands for', 'Before it falls over by itself', 'seconds', 1, 60, 1),
+  },
+}
+
+const PASSIVE_SPECS: { [E in PassiveRule['effect']]: Record<NumbersOf<Extract<PassiveRule, { effect: E }>>, Spec> } = {
+  grudge: { gain: t('Damage gained', 'Each time a creature survives being hurt', 'health', 0, 5, 0.5), top: t('Most it can gain', 'Per creature', 'health', 0, 20, 0.5) },
+  blood: { bonus: t('Extra damage', 'To creatures that are already hurt', 'health', 0, 5, 0.5) },
+  mend: { every: t('1 health back every', 'For each hurt creature', 'seconds', 0.5, 60, 0.5) },
+  crumble: { hp: t('Health of what crawls out', 'When a creature dies', 'health', 1, 20, 1) },
 }
 
 const GATHER_SPECS: { [S in GatherDef['style']]: Record<NumbersOf<Extract<GatherDef, { style: S }>>, Spec> } = {
@@ -99,6 +136,18 @@ const GATHER_SPECS: { [S in GatherDef['style']]: Record<NumbersOf<Extract<Gather
     every: t('New school every', 'Lower means more mana', 'seconds', 2, 60, 0.5),
     size: t('Shards in a school', 'Worth 1 mana each', 'shards', 1, 12, 1),
     swim: t('School swimming speed', 'Faster schools are harder to catch', 'per second', 10, 300, 5),
+  },
+  crop: {
+    every: t('New row every', 'Lower means more mana', 'seconds', 2, 60, 0.5),
+    size: t('Crops in a row', 'Worth 1 mana each', 'crops', 1, 12, 1),
+    ripe: t('Ripe after', "They can't be picked before", 'seconds', 0, 30, 0.5),
+    keep: t('Wilt after', 'How long a ripe crop waits for you', 'seconds', 1, 60, 0.5),
+  },
+  ore: {
+    every: t('New rock every', 'Lower means more mana', 'seconds', 1, 60, 0.5),
+    max: t('Most rocks at once', 'No more appear until one is used up', 'rocks', 1, 12, 1),
+    size: t('Mana in a rock', 'Chipped off one at a time', 'mana', 1, 12, 1),
+    dig: t('Mining 1 mana takes', 'Standing at the rock', 'seconds', 0.1, 10, 0.1),
   },
 }
 
@@ -118,10 +167,11 @@ const entries = (specs: Record<string, Spec>, base: string, group: string, of?: 
   Object.entries(specs).map(([k, s]) => ({ ...s, path: base + k, group, of, default: getValue(DEFAULT_CONFIG, base + k) }))
 
 const wizardTunables = (w: WizardName): Tunable[] => {
-  const { gather, spell, cards } = DEFAULT_CONFIG.wizards[w], base = `wizards.${w}.`
+  const { gather, passive, spells, cards } = DEFAULT_CONFIG.wizards[w], base = `wizards.${w}.`
   return [
     ...entries(GATHER_SPECS[gather.style], base + 'gather.', w),
-    ...entries(SPELL_SPECS, base + 'spell.', w, spell.name),
+    ...entries(PASSIVE_SPECS[passive.effect], base + 'passive.', w, passive.name),
+    ...spells.flatMap((s) => entries({ ...SPELL_SPECS, ...EFFECT_SPECS[s.effect] }, `${base}spells.${s.name}.`, w, s.name)),
     ...cards.flatMap((c) => entries(CARD_SPECS, `${base}cards.${c.name}.`, w, c.name)),
   ]
 }
@@ -150,8 +200,8 @@ export const withChanges = (changes: Changes): Config => Object.entries(changes)
 /** Settings that are allowed but leave someone stuck */
 export function warnings(c: Config): string[] {
   return WIZARDS.flatMap((w) => {
-    const { cards, spell } = c.wizards[w]
-    return [...cards, spell].filter((x) => x.cost > c.manaCap)
+    const { cards, spells } = c.wizards[w]
+    return [...cards, ...spells].filter((x) => x.cost > c.manaCap)
       .map((x) => `${x.name} costs ${x.cost} but wizards can only hold ${c.manaCap} mana, so it can never be cast. A computer ${w} that wants one will wait forever.`)
   })
 }

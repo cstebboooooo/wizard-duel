@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { useGame } from '../game/store'
-import { rivalOf } from '../sim/config'
 import './game/game.css'
 import { Arena } from './game/Arena'
 import { Cards } from './game/Cards'
@@ -15,21 +14,20 @@ const useMedia = (q: MediaQueryList) => useSyncExternalStore((f) => { q.addEvent
 
 /** The match itself, shown while it is being played, paused or over */
 export function Game() {
-  const hero = useGame((s) => s.hero), wide = useMedia(WIDE), touch = useMedia(TOUCH)
-  if (!hero) return null
-  const rival = rivalOf(hero)
+  const hero = useGame((s) => s.hero), rival = useGame((s) => s.rival), wide = useMedia(WIDE), touch = useMedia(TOUCH)
+  if (!hero || !rival) return null
   return wide ? (
     <main className="g-game wide">
       <div className="g-side you" data-tips-within>
         <Side who="you" kind={hero}>
-          <div className="g-powers">{touch && <Stick />}<Powers who="you" kind={hero} /></div>
+          <div className="g-powers">{touch && <Stick />}<Powers who="you" /></div>
         </Side>
         {!touch && <p className="g-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>Space</kbd> pause</span><span><kbd>`</kbd> dev mode</span></p>}
       </div>
       <Arena numbers={false} />
       <div className="g-side foe" data-tips-within>
         <Toolbar />
-        <Side who="foe" kind={rival}><div className="g-powers"><Powers who="foe" kind={rival} /></div></Side>
+        <Side who="foe" kind={rival}><div className="g-powers"><Powers who="foe" /></div></Side>
       </div>
     </main>
   ) : (
@@ -38,7 +36,7 @@ export function Game() {
       <Arena numbers />
       <div className="g-controls">
         <Cards who="you" kind={hero} />
-        <div className="g-powers"><Stick /><Powers who="you" kind={hero} /></div>
+        <div className="g-powers"><Stick /><Powers who="you" /></div>
       </div>
     </main>
   )

@@ -4,7 +4,7 @@ import { hasStats } from '../../data/records'
 import type { MatchResult } from '../../game/store'
 import type { Config, WizardName } from '../../sim/config'
 import type { CardStats, SideStats } from '../../sim/types'
-import { cardNamed, changes, configOf, plain, totalDamage } from './format'
+import { cardNamed, iconNamed, changes, configOf, plain, totalDamage } from './format'
 import './stats.css'
 import { TimeChart } from './TimeChart'
 
@@ -85,11 +85,11 @@ function Cards({ who, kind, stats, config, scale }: { who: Who; kind: WizardName
               const def = cardNamed(config, name), mana = (def?.cost ?? 0) * c.summoned
               return (
                 <tr key={name}>
-                  <th scope="row">{def?.icon ?? '💥'} {name}</th>
+                  <th scope="row">{iconNamed(config, name)} {name}</th>
                   <td>{def ? c.summoned : '–'}</td>
                   <td className="s-wide"><span className="s-amount"><b>{plain(damageOf(c))}</b><DamageBar who={who} {...c} scale={scale} /></span></td>
                   <td>{c.kills}</td>
-                  <td>{def ? (mana ? (damageOf(c) / mana).toFixed(1) : '–') : 'free'}</td>
+                  <td>{def ? (mana ? (damageOf(c) / mana).toFixed(1) : '–') : name === 'Shockwave' ? 'free' : '–'}</td>
                 </tr>
               )
             })}

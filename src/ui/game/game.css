@@ -36,6 +36,29 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 .g-stick { position: relative; flex: none; width: 84px; height: 84px; border-radius: 50%; background: #222a3c; box-shadow: inset 0 0 0 2px #4a5775; touch-action: none }
 .g-stick div { position: absolute; left: 24px; top: 24px; width: 36px; height: 36px; border-radius: 50%; background: #8fa9ff; pointer-events: none }
 
+/* ---- Creatures or spells ---- */
+.g-menu { display: flex; flex-direction: column; gap: 6px }
+.g-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: #0b0f1880 }
+.g-tab { height: 34px; padding: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 14px; touch-action: none }
+.g-tab[aria-pressed=true] { background: #2c4288; color: var(--text) }
+.g-tab.spells[aria-pressed=true] { background: #5b3fa8 }
+.g-tab i { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #2a1f00; font: 800 12px/18px system-ui }
+.g-spell { align-content: start; background: #5b3fa8; box-shadow: inset 0 0 0 2px #b9a5ff }
+.g-spell.boost { background: #23603f; box-shadow: inset 0 0 0 2px #6ee787 }
+.g-spell.hex { background: #6b2a5c; box-shadow: inset 0 0 0 2px #ff8fd8 }
+.g-spell.mana { background: #1d4f73; box-shadow: inset 0 0 0 2px #5fd0ff }
+.g-spell.trick { background: #70401c; box-shadow: inset 0 0 0 2px #ffab5c }
+.g-spell.off { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line) }
+.g-spell.rival { box-shadow: inset 0 0 0 1px #b9a5ff70; opacity: .85 }
+.g-spell .g-sweep { background: #ffffff1c }
+.g-spell-does { min-height: 32px; font-size: 11px; line-height: 16px; letter-spacing: -.3px; white-space: normal }
+.g-wait { color: var(--gold) }
+.g-bubble .g-tip-kind { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 700 }
+.g-passive { color: var(--gold); font-size: 13px }
+
+.narrow .g-tab { height: 30px }
+.narrow .g-menu { gap: 5px }
+
 /* ---- Top bar ---- */
 .g-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
 .g-tool { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; font-size: 13px; white-space: nowrap }
@@ -63,6 +86,7 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 .g-side.you .g-side-body { margin-top: auto }
 .g-who { display: flex; align-items: center; gap: 14px }
 .g-who h2 { margin: 0; font-size: 26px; line-height: 1.15 }
+.g-who div > span:not(.g-tip-host) { display: block }
 .g-who div > span { color: var(--muted); font-size: 14px }
 .g-badge { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; font-size: 36px; line-height: 1 }
 .you .g-badge { background: var(--you) }
@@ -95,6 +119,7 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 .wide .g-card-icon { flex: 1; min-width: 0 }
 .wide .g-card-name { font-size: 15px; line-height: 20px; letter-spacing: 0; color: var(--text) }
 .wide .g-card-stats { font-size: 13px; line-height: 20px; letter-spacing: 0; color: #dfe6f7 }
+.wide .g-spell-does { font-size: 13px; line-height: 20px; min-height: 40px; letter-spacing: 0 }
 .wide .g-card .g-cost { min-width: 26px; font-size: 16px; line-height: 26px; border-radius: 13px }
 .wide button.g-card kbd { display: inline-block }
 .wide .g-power { height: 92px; font-size: 13px }
@@ -122,7 +147,7 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 }
 @container side (max-height: 620px) {
   .g-who h2 { font-size: 18px } .g-badge { width: 36px; height: 36px; font-size: 22px } .g-side-body { gap: 8px } .g-keys { display: none }
-  .g-card.rival .g-card-stats { display: none }
+  .g-card.rival .g-card-stats, .g-card.rival .g-spell-does { display: none }
 }
 @container side (max-width: 290px) {
   .g-tool span { display: none } .g-side-body { gap: 10px } .g-gauge b { font-size: 19px }
@@ -140,7 +165,8 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
   .g-side { gap: 8px; padding-top: 8px; padding-bottom: 8px }
   .g-side.you { padding-left: calc(10px + env(safe-area-inset-left)); padding-right: 10px }
   .g-side.foe { padding-right: calc(10px + env(safe-area-inset-right)); padding-left: 10px }
-  .wide .g-who, .wide .g-card-stats, .wide .g-casting { display: none }
+  .wide .g-who, .wide .g-card-stats, .wide .g-spell-does, .wide .g-casting { display: none }
+  .wide .g-tab { height: 26px }
   .wide .g-cards, .wide .g-powers { gap: 6px }
   .wide .g-card { padding: 4px 8px } .wide .g-card-top { font-size: 24px; line-height: 28px } .wide .g-card-name { font-size: 12px; line-height: 15px }
 }

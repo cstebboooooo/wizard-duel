@@ -1,6 +1,6 @@
 // Owns the running match and the clock that drives it. The UI calls these; nothing else should step a match.
 import { useSyncExternalStore } from 'react'
-import { type Config, isDefault, rivalOf, type WizardName } from '../sim/config'
+import { type Config, isDefault, surpriseFor, type WizardName } from '../sim/config'
 import { blast, createMatch, order, shield, step } from '../sim/engine'
 import { type Cheats, type Match, NO_CHEATS, type Order } from '../sim/types'
 import { heldMove } from './input'
@@ -56,18 +56,19 @@ function finish(m: Match) {
 export const session = {
   get match() { return match },
 
-  start(hero: WizardName) {
+  /** Faces whoever was picked on the title screen, or a surprise, unless told otherwise */
+  start(hero: WizardName, rival: WizardName = get().rivalPick ?? surpriseFor(hero)) {
     const { config, cheats } = get()
-    match = createMatch(config, hero, { cheats })
+    match = createMatch(config, hero, { cheats, rival })
     official = true
     tweaks.clear()
     played = ''
     audit()
-    set({ phase: 'playing', panel: null, hero, lastResult: null })
+    set({ phase: 'playing', panel: null, hero, rival, menu: 'creatures', lastResult: null })
     emit()
   },
-  restart() { const { hero } = get(); if (hero) session.start(hero) },
-  switchSides() { const { hero } = get(); if (hero) session.start(rivalOf(hero)) },
+  restart() { const { hero, rival } = get(); if (hero && rival) session.start(hero, rival) },
+  switchSides() { const { hero, rival } = get(); if (hero && rival) session.start(rival, hero) },
   pause() { if (playing()) set({ phase: 'paused' }) },
   resume() { if (get().phase === 'paused') set({ phase: 'playing', panel: null }) },
   togglePause() { get().phase === 'paused' ? session.resume() : session.pause() },

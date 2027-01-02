@@ -57,3 +57,14 @@ test('anything actually played with is remembered, even once it is back to norma
   session.restart(); frames(2)
   expect(win().official).toBe(true)
 })
+
+test('you can pick your rival, or be surprised by someone else', async () => {
+  const { session, useGame } = await load()
+  expect(session.match!.foe.kind).not.toBe('Shark')
+  useGame.setState({ rivalPick: 'Farmer' })
+  session.start('Boulder Boy')
+  expect([session.match!.you.kind, session.match!.foe.kind]).toEqual(['Boulder Boy', 'Farmer'])
+  session.switchSides()
+  session.restart()
+  expect([session.match!.you.kind, session.match!.foe.kind]).toEqual(['Farmer', 'Boulder Boy'])
+})

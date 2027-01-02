@@ -13,7 +13,7 @@ export function Balance() {
   return (
     <>
       <p className="d-note">
-        Two simple computer players fight each other with your numbers. This shows which wizard <b>they</b> win with. It can't tell you whether the game is fun, or fair between people.
+        Simple computer players fight each other with your numbers, every wizard against every other. This shows which wizard <b>they</b> win with. It can't tell you whether the game is fun, or fair between people.
       </p>
       <div className="d-line">
         <div className="d-segments" role="group" aria-label="How many matches">
@@ -53,8 +53,16 @@ function Results({ run }: { run: Run }) {
         </tbody>
       </table>
       <p className="d-note">The true win rate is probably in the range shown (95% sure). More matches narrow it. Draws are left out of it, and are matches still going after 15 minutes or too crowded to finish.</p>
+      <table className="d-table num">
+        <thead><tr><th>Wins against</th>{WIZARDS.map((w) => <th key={w} scope="col" title={w}><span aria-hidden>{config.wizards[w].icon}</span>{w}</th>)}</tr></thead>
+        <tbody>
+          {WIZARDS.map((a) => (
+            <tr key={a}><th scope="row">{a}</th>{WIZARDS.map((b) => { const n = current.beat[a][b] + current.beat[b][a]; return <td key={b}>{n ? pct(current.beat[a][b] / n) : '–'}</td> })}</tr>
+          ))}
+        </tbody>
+      </table>
       {WIZARDS.map((w) => <Creatures key={w} wizard={w} run={run} />)}
-      <p className="d-note">Per match, {normal && 'with the normal numbers underneath. '}Damage per mana counts health taken from wizards and creatures. Both sides start with your starting mana and walk at the rival's speed.</p>
+      <p className="d-note">Per match that wizard is in, {normal && 'with the normal numbers underneath. '}Damage per mana counts health taken from wizards and creatures. Both sides start with your starting mana and walk at the rival's speed.</p>
     </div>
   )
 }
@@ -62,9 +70,9 @@ function Results({ run }: { run: Run }) {
 function Creatures({ wizard, run: { current, normal } }: { wizard: WizardName; run: Run }) {
   const icons = useGame((s) => s.config).wizards[wizard].cards
   const measures: [string, (c: CreatureTotals, t: Tally) => string][] = [
-    ['Summoned', (c, t) => (c.summoned / t.matches).toFixed(1)],
+    ['Summoned', (c, t) => ((c.summoned * 2) / t.matches).toFixed(1)],
     ['Damage per mana', (c) => (c.mana ? (c.damage / c.mana).toFixed(1) : '–')],
-    ['Kills', (c, t) => (c.kills / t.matches).toFixed(1)],
+    ['Kills', (c, t) => ((c.kills * 2) / t.matches).toFixed(1)],
   ]
   return (
     <table className="d-table num">

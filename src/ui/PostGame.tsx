@@ -52,7 +52,7 @@ function Summary({ result }: { result: MatchResult }) {
           <Rating key={result.id} match={match} />
           <div className="s-actions">
             <button data-autofocus onClick={session.restart}>Play again</button>
-            <button className="quiet" onClick={session.switchSides}>Play as {result.rival}</button>
+            {result.rival !== result.hero && <button className="quiet" onClick={session.switchSides}>Play as {result.rival}</button>}
             <button className="quiet" onClick={session.quit}>Menu</button>
           </div>
         </footer>

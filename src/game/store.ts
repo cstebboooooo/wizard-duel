@@ -32,6 +32,12 @@ interface GameState {
   panel: Panel
   devOpen: boolean
   hero: WizardName | null
+  /** Who you're up against in this match */
+  rival: WizardName | null
+  /** Who you asked to face, or null for a surprise each time */
+  rivalPick: WizardName | null
+  /** Which half of the casting menu is open */
+  menu: 'creatures' | 'spells'
   config: Config
   cheats: Cheats
   /** Game speed, 1 is normal */
@@ -42,5 +48,5 @@ interface GameState {
 
 /** App state. Read it anywhere; change phase, config, cheats and speed only through `session` so the running match hears about it */
 export const useGame = create<GameState>(() => ({
-  phase: 'menu', panel: null, devOpen: false, hero: null, config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null,
+  phase: 'menu', panel: null, devOpen: false, hero: null, rival: null, rivalPick: null, menu: 'creatures', config: DEFAULT_CONFIG, cheats: NO_CHEATS, speed: 1, showHitboxes: false, lastResult: null,
 }))

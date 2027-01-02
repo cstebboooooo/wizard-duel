@@ -1,8 +1,9 @@
 import { useMatch } from '../../game/session'
 import { useGame } from '../../game/store'
 import type { WizardName } from '../../sim/config'
-import { describeMana } from '../../sim/describe'
-import { num } from '../../sim/engine'
+import { describeMana, describePassive } from '../../sim/describe'
+import { itemOf, num } from '../../sim/engine'
+import type { Order } from '../../sim/types'
 import { DescriptionView, Tip } from '../Tooltip'
 import { Cards, classes, fill, type Who } from './Cards'
 
@@ -32,10 +33,10 @@ function Mana({ who, kind }: { who: Who; kind: WizardName }) {
 
 /** What a wizard is doing right now, and what it has lined up */
 function Casting({ who, kind }: { who: Who; kind: WizardName }) {
-  const def = useGame((s) => s.config.wizards[kind])
+  const config = useGame((s) => s.config)
   const k = useMatch((m) => { const c = m[who].casting; return c ? Math.round((c.t / c.time) * 60) / 60 : -1 }, -1)
   const what = useMatch((m) => m[who].casting?.what ?? null, null), next = useMatch((m) => m[who].next, null)
-  const named = (o: number | 'spell') => { const d = o === 'spell' ? def.spell : def.cards[o]; return `${d.icon} ${d.name}` }
+  const named = (o: Order) => { const d = itemOf(config, kind, o); return `${d.icon} ${d.name}` }
   return (
     <div className={classes('g-casting', what !== null && 'busy')}>
       {what !== null && <span className="g-fill" style={fill(k)} />}
@@ -47,12 +48,15 @@ function Casting({ who, kind }: { who: Who; kind: WizardName }) {
 
 /** Everything about one wizard, for the space beside the field. `children` sit under the cards */
 export function Side({ who, kind, children }: { who: Who; kind: WizardName; children?: React.ReactNode }) {
-  const icon = useGame((s) => s.config.wizards[kind].icon)
+  const config = useGame((s) => s.config), { icon, passive } = config.wizards[kind]
   return (
     <section className="g-side-body" aria-label={who === 'you' ? 'You' : 'Your rival'}>
       <header className="g-who">
         <span className="g-badge" aria-hidden>{icon}</span>
-        <div><h2>{kind}</h2><span>{who === 'you' ? 'You' : 'Your rival'}</span></div>
+        <div>
+          <h2>{kind}</h2><span>{who === 'you' ? 'You' : 'Your rival'}</span>
+          <Tip content={<DescriptionView compact description={describePassive(config, kind)} />}><span className="g-passive" tabIndex={0}>{passive.icon} {passive.name}</span></Tip>
+        </div>
       </header>
       <Health who={who} />
       <Mana who={who} kind={kind} />
