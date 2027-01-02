@@ -32,6 +32,12 @@ export function WizardNumbers({ wizard }: { wizard: WizardName }) {
           ))}
         </tbody>
       </table>
+      {cards.map(({ name, trait }) => trait && (
+        <Fragment key={name}>
+          <h4>{trait.icon} {trait.name} ({name})</h4>
+          {inGroup(wizard).filter((t) => t.path.startsWith(`${base}cards.${name}.trait.`)).map((t) => <NumberRow key={t.path} tunable={t} />)}
+        </Fragment>
+      ))}
       {[...spells, passive].map(({ name, icon }) => (
         <Fragment key={name}>
           <h4>{icon} {name}</h4>

@@ -29,6 +29,7 @@ function Face({ card, hotkey, casting }: { card: CardDef; hotkey?: string; casti
         <span className="g-cost num">{card.cost}</span>
       </span>
       <span className="g-card-name">{card.name}</span>
+      <span className="g-trait">{card.trait && `${card.trait.icon} ${card.trait.name}`}</span>
       <span className="g-card-stats num">
         <span>❤️{num(card.hp)}</span><span>{card.armor ? `🛡️${card.armor}` : ''}</span>
         <span>⚔️{num(card.dmg)}{card.arms > 1 && `×${card.arms}`}</span><span>⏱️{(attackGap / card.speed).toFixed(1)}</span>

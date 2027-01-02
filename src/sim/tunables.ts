@@ -1,6 +1,6 @@
 // Every number in Config as data, so dev mode can show it, search it, limit it and share it.
 // Creatures and spells are addressed by name (wizards.Shark.cards.Fish.dmg), so saved versions survive the cards being reordered
-import { type CardDef, type Config, DEFAULT_CONFIG, type GatherDef, type PassiveRule, type SpellRule, WIZARDS, type WizardName } from './config'
+import { type CardDef, type Config, DEFAULT_CONFIG, type GatherDef, type PassiveRule, type SpellRule, type TraitRule, WIZARDS, type WizardName } from './config'
 
 interface Spec {
   label: string
@@ -71,7 +71,7 @@ const GLOBALS: Record<(typeof GROUPS)[number], Record<string, Spec>> = {
 }
 
 // Creatures can't be free: with quick casting they'd pile up by the hundred and the game would crawl
-export const CARD_SPECS: Record<Exclude<keyof CardDef, 'name' | 'icon'>, Spec> = {
+export const CARD_SPECS: Record<Exclude<keyof CardDef, 'name' | 'icon' | 'trait'>, Spec> = {
   cost: t('Cost', 'Mana to summon one', 'mana', 1, 20, 1),
   hp: t('Health', 'Damage it can take', 'health', 1, 40, 1),
   armor: t('Armor', 'Each point blocks one whole hit, however hard', 'hits', 0, 10, 1),
@@ -151,6 +151,21 @@ const GATHER_SPECS: { [S in GatherDef['style']]: Record<NumbersOf<Extract<Gather
   },
 }
 
+const TRAIT_SPECS: { [E in TraitRule['effect']]: Record<NumbersOf<Extract<TraitRule, { effect: E }>>, Spec> } = {
+  spikes: { dmg: t('Ability: damage back', 'To any creature that hurts it', 'health', 0, 10, 0.5) },
+  feast: { heal: t('Ability: healing', 'Each time it kills', 'health', 0, 20, 1) },
+  pack: { each: t('Ability: damage per friend', 'For each other one on its side', 'health', 0, 5, 0.5), top: t('Ability: most extra damage', 'However big the pack', 'health', 0, 10, 0.5) },
+  loot: { mana: t('Ability: mana earned', 'Each time it hurts the enemy wizard', 'mana', 0, 10, 1) },
+  forage: { every: t('Ability: 1 mana every', 'While it stays alive', 'seconds', 2, 120, 1) },
+  fatten: {
+    every: t('Ability: grows every', 'While it stays alive', 'seconds', 1, 60, 1),
+    dmg: t('Ability: damage gained', 'Each time it grows', 'health', 0, 5, 0.5),
+    times: t('Ability: times it can grow', 'Also 1 health each time', 'times', 0, 20, 1),
+  },
+  shell: { every: t('Ability: 1 armor back every', 'Never more than it came with', 'seconds', 1, 60, 1) },
+  butt: { push: t('Ability: throw multiplied by', '2 throws twice as far', 'times', 1, 5, 0.25) },
+}
+
 // ---- Paths ----
 /** A step through a list goes by name, not position */
 const childKey = (o: any, k: string): string | number => (Array.isArray(o) ? o.findIndex((c) => c.name === k) : k)
@@ -172,7 +187,10 @@ const wizardTunables = (w: WizardName): Tunable[] => {
     ...entries(GATHER_SPECS[gather.style], base + 'gather.', w),
     ...entries(PASSIVE_SPECS[passive.effect], base + 'passive.', w, passive.name),
     ...spells.flatMap((s) => entries({ ...SPELL_SPECS, ...EFFECT_SPECS[s.effect] }, `${base}spells.${s.name}.`, w, s.name)),
-    ...cards.flatMap((c) => entries(CARD_SPECS, `${base}cards.${c.name}.`, w, c.name)),
+    ...cards.flatMap((c) => [
+      ...entries(CARD_SPECS, `${base}cards.${c.name}.`, w, c.name),
+      ...(c.trait ? entries(TRAIT_SPECS[c.trait.effect], `${base}cards.${c.name}.trait.`, w, c.name) : []),
+    ]),
   ]
 }
 

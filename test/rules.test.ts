@@ -48,7 +48,7 @@ test('boosts change your creatures, and only yours', () => {
   expect([ram.armor, ram.plates]).toEqual([1, 1])
   const grow = duel('Farmer'), chicken = mine(grow, 0), bull = mine(grow, 2, { x: 90, y: 400 })
   use(grow, 'grow')
-  expect([bull.max, bull.dmg, chicken.max]).toEqual([14, 4, 4])
+  expect([bull.max, bull.dmg, chicken.max]).toEqual([14, 3.5, 4])
 })
 
 test('curses change enemy creatures', () => {
@@ -160,6 +160,45 @@ test('passives', () => {
   bull.hp = 9
   run(s, 1.5)
   expect(bull.hp).toBe(7.5) // 1 from the fish, half more because it was hurt
+})
+
+test('creature abilities', () => {
+  const pair = (hero: WizardName, i: number, rival: WizardName, j: number) => {
+    const m = duel(hero, rival)
+    return [m, mine(m, i, { x: 180, y: 300 }), theirs(m, j, { x: 180, y: 262 })] as const
+  }
+  const [a, , fish] = pair('Dinosaur', 0, 'Shark', 0)
+  run(a, 1) // the fish bites first and pricks itself
+  expect(fish.hp).toBe(3.5)
+  const [b, rex, prey] = pair('Dinosaur', 3, 'Shark', 2)
+  rex.hp = 5
+  prey.hp = 1
+  prey.cd = 99
+  run(b, 2)
+  expect(rex.hp).toBe(7)
+  const [c, one, bull] = pair('Shark', 0, 'Farmer', 2)
+  mine(c, 0, { x: 30, y: 460 })
+  bull.cd = one.cd = 0
+  run(c, 1)
+  expect(bull.max - bull.hp).toBe(1.5)
+  const d = duel('Shark', 'Farmer'), ship = mine(d, 3, { x: 180, y: 160 })
+  d.you.mana = 0
+  ship.cd = 0
+  run(d, 2)
+  expect(d.stats.you.toWizard).toBe(6)
+  expect(d.stats.you.manaGathered).toBe(2)
+  const e = duel('Farmer', 'Shark'), pig = mine(e, 1, { x: 60, y: 460 }), fed = mine(e, 2, { x: 300, y: 460 })
+  e.you.mana = 0
+  pig.traitT = fed.traitT = 1e9
+  step(e, 1 / 60)
+  expect([e.stats.you.manaGathered, fed.max, fed.hp, fed.dmg]).toEqual([1, 11, 11, 3])
+  const f = duel('Boulder Boy'), turtle = mine(f, 1)
+  turtle.armor = 1
+  turtle.traitT = 1e9
+  step(f, 1 / 60)
+  turtle.traitT = 1e9
+  step(f, 1 / 60)
+  expect(turtle.armor).toBe(2)
 })
 
 test('crops can only be picked while ripe, and rocks are mined by standing still', () => {

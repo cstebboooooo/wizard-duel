@@ -90,7 +90,7 @@ const use = (m: Match, p: Wizard, what: Order) => (typeof what === 'number' ? su
 
 const unit = (m: Match, side: Side, c: Omit<CardDef, 'cost'>, at: Point): Unit => ({
   id: m.nextId++, name: c.name, icon: c.icon, dmg: c.dmg, walk: c.walk, r: c.size, armor: c.armor, plates: c.armor, arms: c.arms,
-  grab: [], hp: c.hp, max: c.hp, ghost: c.hp, ghostT: 0, wait: m.cfg.attackGap / c.speed, cd: 0, spells: {}, mend: 0, grudge: 0, swing: 0, hitT: 0,
+  grab: [], hp: c.hp, max: c.hp, ghost: c.hp, ghostT: 0, wait: m.cfg.attackGap / c.speed, cd: 0, spells: {}, mend: 0, grudge: 0, trait: c.trait, traitT: 0, traitN: 0, swing: 0, hitT: 0,
   fly: null, target: null, reel: null, side, x: at.x, y: at.y,
 })
 
@@ -499,6 +499,42 @@ function rolling(m: Match, dt: number) {
   })
 }
 
+const sign = (m: Match, u: Unit) => void m.fx.puffs.push({ x: u.x, y: u.y - u.r, t: 0.8, icon: u.trait!.icon, size: 20 })
+
+/** Abilities that pay out as time goes by */
+function ripen(m: Match, u: Unit, dt: number) {
+  const a = u.trait, p = wizardOf(m, u.side)
+  if (!a || u.hp <= 0 || !('every' in a)) return
+  const idle = a.effect === 'forage' ? p.mana >= m.cfg.manaCap : a.effect === 'fatten' ? u.traitN >= a.times : u.armor >= (m.cfg.wizards[p.kind].cards.find((c) => c.name === u.name)?.armor ?? 0)
+  if (idle) return void (u.traitT = 0)
+  if ((u.traitT += dt) < a.every) return
+  u.traitT = 0
+  u.traitN++
+  sign(m, u)
+  if (a.effect === 'forage') earn(m, p, 1)
+  else if (a.effect === 'shell') u.armor++
+  else { u.max++; u.hp++; u.dmg += a.dmg }
+}
+
+/** Mana a creature brings its wizard */
+function earn(m: Match, p: Wizard, mana: number) {
+  const got = Math.min(mana, m.cfg.manaCap - p.mana)
+  if (got <= 0) return
+  p.mana += got
+  statsOf(m, p.side).manaGathered += got
+  m.fx.puffs.push({ x: p.x, y: p.y - 30 * p.side, t: 0.8, icon: '+' + num(Math.ceil(got * 2) / 2), size: 18 })
+}
+
+/** Abilities that answer a blow that did damage */
+function reply(m: Match, u: Unit, o: Unit | Wizard) {
+  const a = u.trait
+  if (a?.effect === 'feast' && isUnit(o) && o.hp <= 0 && u.hp > 0 && u.hp < u.max) { u.hp = Math.min(u.max, u.hp + a.heal); sign(m, u) }
+  if (a?.effect === 'loot' && !isUnit(o)) { earn(m, wizardOf(m, u.side), a.mana); sign(m, u) }
+  if (!isUnit(o) || o.trait?.effect !== 'spikes' || u.hp <= 0) return
+  sign(m, o)
+  if (hurt(m, u, o.trait.dmg, o.name) && u.hp <= 0) knock(m, u, o, 0)
+}
+
 /** Counts down a creature's spells, and heals it if its wizard's passive does that */
 function tend(m: Match, u: Unit, dt: number) {
   for (const k of Object.keys(u.spells) as SpellEffect[]) if ((u.spells[k]!.left -= dt) <= 0) delete u.spells[k]
@@ -506,6 +542,7 @@ function tend(m: Match, u: Unit, dt: number) {
     u.hp = 0
     m.fx.puffs.push({ x: u.x, y: u.y, t: 0.4 })
   }
+  ripen(m, u, dt)
   const w = defOf(m, wizardOf(m, u.side)).passive
   if (w.effect !== 'mend' || u.decoy || u.hp <= 0 || u.hp >= u.max) return void (u.mend = 0)
   if ((u.mend += dt) < w.every) return
@@ -557,10 +594,11 @@ function advance(m: Match, dt: number) {
   }
 }
 
-/** Extra damage from a passive that preys on the hurt */
+/** Extra damage from running in a pack, or from a passive that preys on the hurt */
 function bite(m: Match, u: Unit, o: Unit | Wizard) {
-  const w = defOf(m, wizardOf(m, u.side)).passive
-  return w.effect === 'blood' && isUnit(o) && o.hp < o.max && o.armor <= 0 ? w.bonus : 0
+  const w = defOf(m, wizardOf(m, u.side)).passive, a = u.trait
+  const pack = a?.effect === 'pack' ? Math.min(a.top, a.each * m.units.filter((f) => f !== u && f.side === u.side && f.name === u.name && f.hp > 0).length) : 0
+  return pack + (w.effect === 'blood' && isUnit(o) && o.hp < o.max && o.armor <= 0 ? w.bonus : 0)
 }
 
 // First a creature rears back, then its blow lands. Blows that land together all count
@@ -594,14 +632,17 @@ function fight(m: Match, dt: number) {
     for (const o of hit) {
       const d = dist(u, o) || 1, t = heavy ? 0.6 : 0.4
       fx.bursts.push({ x: o.x + ((u.x - o.x) / d) * o.r * 0.7, y: o.y + ((u.y - o.y) / d) * o.r * 0.7, t, time: t, r: heavy ? 46 : 24 })
-      if (hurt(m, o, u.dmg + bite(m, u, o), u.name) && !(struck.has(o) && struck.get(o)!.r >= u.r)) struck.set(o, u) // the biggest attacker decides the throw
+      if (hurt(m, o, u.dmg + bite(m, u, o), u.name)) {
+        reply(m, u, o)
+        if (!(struck.has(o) && struck.get(o)!.r >= u.r)) struck.set(o, u) // the biggest attacker decides the throw
+      }
       m.freeze = Math.max(m.freeze, heavy ? cfg.hitstop.heavy : cfg.hitstop.light)
       fx.shake = Math.max(fx.shake, heavy ? 0.6 : 0.12)
     }
   }
   const throws = fighters.filter((u) => struck.has(u)).map((u) => {
     const by = struck.get(u)!
-    return { u, from: { x: by.x, y: by.y }, far: pushDistance(cfg, by.r) }
+    return { u, from: { x: by.x, y: by.y }, far: pushDistance(cfg, by.r) * (by.trait?.effect === 'butt' ? by.trait.push : 1) }
   })
   for (const u of home) if (u.hp > 0) knock(m, u, { x: u.x, y: u.y - u.side }, 400)
   for (const t of throws) if (!t.u.fly) knock(m, t.u, t.from, t.far)

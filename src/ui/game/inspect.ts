@@ -2,6 +2,7 @@
 import { outline, type Thing } from '../../render/draw'
 import { defOf, dist, gap, itemOf, wizardOf } from '../../sim/engine'
 import type { SpellEffect } from '../../sim/config'
+import { briefTrait } from '../../sim/describe'
 import type { Match, Point, Shard, Side, Spelled, Unit, Wizard } from '../../sim/types'
 
 export interface Info {
@@ -60,7 +61,7 @@ function creature(m: Match, u: Unit): Info {
       ['Attacks every', secs(u.wait)],
       ...(u.plates ? [['Armor', `${u.armor} of ${u.plates} left`] as [string, string]] : []),
     ],
-    effects: (Object.entries(u.spells) as [SpellEffect, Spelled][]).map(([k, e]) => `${e.icon} ${e.name}: ${DOES[k]?.(e) ?? ''} for ${secs(e.left)}`),
+    effects: [...(u.trait ? [`${u.trait.icon} ${u.trait.name}: ${briefTrait(u.trait)}`] : []), ...(Object.entries(u.spells) as [SpellEffect, Spelled][]).map(([k, e]) => `${e.icon} ${e.name}: ${DOES[k]?.(e) ?? ''} for ${secs(e.left)}`)],
   }
 }
 

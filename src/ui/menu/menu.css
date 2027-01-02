@@ -27,6 +27,7 @@
 .m-hero { font-size: clamp(64px, 12vh, 120px); line-height: 1.1; transition: transform .2s cubic-bezier(.2, 1.6, .5, 1) }
 .m-title { display: grid; justify-items: center; gap: 4px }
 .m-name { font-size: 26px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-align: center }
+.m-style { color: var(--gold); font-size: 14px; font-weight: 600 }
 .m-played { color: #ffffffb8; font-size: 13px }
 .m-about { display: grid; justify-items: center; gap: 8px; width: 100% }
 .m-row { display: flex; gap: 8px; font-size: 26px; line-height: 1.2 }
@@ -49,7 +50,7 @@
   .m-hero { font-size: 38px }
   .m-title { justify-items: start }
   .m-name { font-size: 19px; text-align: left }
-  .m-played { font-size: 12px }
+  .m-title { gap: 1px } .m-played { font-size: 12px } .m-style { font-size: 13px }
   .m-about, .m-play { grid-column: 1 / -1 }
   .m-about { gap: 5px; align-content: start; align-self: start }
   .m-row { font-size: 22px; gap: 6px } .m-spells { font-size: 16px }

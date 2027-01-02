@@ -51,7 +51,10 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 .g-spell.off { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line) }
 .g-spell.rival { box-shadow: inset 0 0 0 1px #b9a5ff70; opacity: .85 }
 .g-spell .g-sweep { background: #ffffff1c }
-.g-spell-does { min-height: 32px; font-size: 11px; line-height: 16px; letter-spacing: -.3px; white-space: normal }
+.g-spell-does { min-height: 47px; font-size: 11px; line-height: 16px; letter-spacing: -.3px; white-space: normal }
+/* A creature's own ability. The space stays either way, so the cards line up */
+.g-trait { min-height: 15px; overflow: hidden; white-space: nowrap; font-size: 11px; line-height: 15px; letter-spacing: -.3px; color: var(--gold) }
+.wide .g-trait { min-height: 19px; font-size: 13px; line-height: 19px }
 .g-wait { color: var(--gold) }
 .g-bubble .g-tip-kind { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 700 }
 .g-passive { color: var(--gold); font-size: 13px }
@@ -147,7 +150,7 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
 }
 @container side (max-height: 620px) {
   .g-who h2 { font-size: 18px } .g-badge { width: 36px; height: 36px; font-size: 22px } .g-side-body { gap: 8px } .g-keys { display: none }
-  .g-card.rival .g-card-stats, .g-card.rival .g-spell-does { display: none }
+  .g-card.rival .g-card-stats, .g-card.rival .g-spell-does, .g-card.rival .g-trait { display: none }
 }
 @container side (max-width: 290px) {
   .g-tool span { display: none } .g-side-body { gap: 10px } .g-gauge b { font-size: 19px }
@@ -165,7 +168,7 @@ button.g-card:active, button.g-power:active { transform: scale(.94) }
   .g-side { gap: 8px; padding-top: 8px; padding-bottom: 8px }
   .g-side.you { padding-left: calc(10px + env(safe-area-inset-left)); padding-right: 10px }
   .g-side.foe { padding-right: calc(10px + env(safe-area-inset-right)); padding-left: 10px }
-  .wide .g-who, .wide .g-card-stats, .wide .g-spell-does, .wide .g-casting { display: none }
+  .wide .g-who, .wide .g-card-stats, .wide .g-spell-does, .wide .g-trait, .wide .g-casting { display: none }
   .wide .g-tab { height: 26px }
   .wide .g-cards, .wide .g-powers { gap: 6px }
   .wide .g-card { padding: 4px 8px } .wide .g-card-top { font-size: 24px; line-height: 28px } .wide .g-card-name { font-size: 12px; line-height: 15px }

@@ -66,7 +66,7 @@ function useMenuKeys(picks: { current: (HTMLButtonElement | null)[] }) {
 interface PickProps { name: WizardName; def: WizardDef; index: number; refTo: (el: HTMLButtonElement | null) => void }
 
 function Pick({ name, def, index, refTo }: PickProps) {
-  const { gather, passive, spells, cards } = def, matches = useRecords((s) => s.matches), played = tally(matches, name)
+  const { style, gather, passive, spells, cards } = def, matches = useRecords((s) => s.matches), played = tally(matches, name)
   return (
     <button
       ref={refTo} className={`m-pick m-${gather.style}`}
@@ -75,6 +75,7 @@ function Pick({ name, def, index, refTo }: PickProps) {
       <span className="m-hero" aria-hidden>{def.icon}</span>
       <span className="m-title">
         <span className="m-name">{name}</span>
+        <span className="m-style">{style}</span>
         {played.wins + played.losses > 0 && <span className="m-played num">{record(played)}</span>}
       </span>
       <span className="m-about" id={`m-about-${name}`}>

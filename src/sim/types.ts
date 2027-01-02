@@ -1,4 +1,4 @@
-import type { Config, GatherDef, SpellEffect, WizardName } from './config'
+import type { Config, GatherDef, SpellEffect, TraitDef, WizardName } from './config'
 
 /** 1 is you (bottom of the arena, walking up), -1 is the rival */
 export type Side = 1 | -1
@@ -73,6 +73,10 @@ export interface Unit extends Point {
   mend: number
   /** Extra damage it has picked up from its wizard's passive */
   grudge: number
+  trait?: TraitDef
+  /** Seconds its ability has been building up, and how often it has paid out */
+  traitT: number
+  traitN: number
   /** Set only on a decoy, which stands still, never attacks and draws enemies from this far */
   decoy?: { lure: number; left: number }
   fly: Flight | null

@@ -33,6 +33,7 @@ pnpm build
 
 - Mana trickles in very slowly. Most of it comes from walking your wizard over shards. Dinosaur's are fossils that lie still and grow unless an enemy creature tramples them; Shark's swim past in schools and are gone if missed; Farmer's are crops that have to ripen and then wilt; Boulder Boy's are rocks to stand beside and mine.
 - Every wizard has four creatures, four spells and a passive that is always on. The casting menu switches between creatures and spells, and each spell has its own cooldown.
+- Each wizard leans towards its own way of winning: Dinosaur's creatures are tough bruisers, Shark's a fast swarm, Farmer's grow over time and Boulder Boy's wall up with armor. Two creatures per side have a small ability (`trait` in the config) that fits.
 - Your rival is a surprise unless you pick one on the title screen.
 - Summons and spells take time to cast. A wizard casts one thing at a time, and a tap during a cast lines up the next one.
 - Attacks have a wind-up, then land on whoever is still within reach, so a wizard can step or Shield out of one.

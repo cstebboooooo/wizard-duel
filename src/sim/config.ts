@@ -2,6 +2,26 @@
 
 export type WizardName = 'Dinosaur' | 'Shark' | 'Farmer' | 'Boulder Boy'
 
+/** A creature's own small ability */
+export type TraitRule =
+  /** Hurts whoever hurts it */
+  | { effect: 'spikes'; dmg: number }
+  /** Heals when it kills */
+  | { effect: 'feast'; heal: number }
+  /** Hits harder for each other creature of its name on its side */
+  | { effect: 'pack'; each: number; top: number }
+  /** Earns mana when it hurts the enemy wizard */
+  | { effect: 'loot'; mana: number }
+  /** Digs up 1 mana now and then */
+  | { effect: 'forage'; every: number }
+  /** Gains 1 health and some damage now and then */
+  | { effect: 'fatten'; every: number; dmg: number; times: number }
+  /** Grows back 1 armor at a time, up to what it came with */
+  | { effect: 'shell'; every: number }
+  /** Throws what it hits this many times further */
+  | { effect: 'butt'; push: number }
+export type TraitDef = { name: string; icon: string } & TraitRule
+
 export interface CardDef {
   name: string
   icon: string
@@ -20,6 +40,7 @@ export interface CardDef {
   armor: number
   /** Enemies hit per attack */
   arms: number
+  trait?: TraitDef
 }
 
 /** What each spell does and the numbers it needs. "Yours" and "enemies" mean the creatures out when the cast ends */
@@ -80,6 +101,8 @@ export type GatherDef =
 
 export interface WizardDef {
   icon: string
+  /** How it likes to win, in a few words. Creatures, spells and passive should lean this way */
+  style: string
   gather: GatherDef
   passive: PassiveDef
   spells: SpellDef[]
@@ -124,8 +147,8 @@ export interface Config {
 }
 
 const card = (
-  name: string, icon: string, speed: number, dmg: number, hp: number, cost: number, walk: number, size: number, armor = 0, arms = 1,
-): CardDef => ({ name, icon, speed, dmg, hp, cost, walk, size, armor, arms })
+  name: string, icon: string, speed: number, dmg: number, hp: number, cost: number, walk: number, size: number, armor = 0, arms = 1, trait?: TraitDef,
+): CardDef => ({ name, icon, speed, dmg, hp, cost, walk, size, armor, arms, ...(trait && { trait }) })
 
 export const DEFAULT_CONFIG: Config = {
   trickle: 18,
@@ -150,6 +173,7 @@ export const DEFAULT_CONFIG: Config = {
   wizards: {
     Dinosaur: {
       icon: '🦕',
+      style: 'Tough bruisers',
       gather: { style: 'fossil', every: 10.5, max: 3, grow: 7, top: 3, hint: 'Let fossils grow, then grab them' },
       passive: { name: 'Old Grudge', icon: '😤', effect: 'grudge', gain: 0.5, top: 1.5 },
       spells: [
@@ -159,15 +183,16 @@ export const DEFAULT_CONFIG: Config = {
         { name: 'Dig Site', icon: '🦴', cost: 1, cooldown: 40, col: '#e0b48a', effect: 'bounty', mana: 2 },
       ],
       cards: [
-        //   name            icon  speed dmg  hp cost walk size armor arms
-        card('Stegosaurus', '🦎', 4, 0.5, 4, 1, 34, 14),
+        //   name            icon  speed dmg  hp cost walk size armor arms trait
+        card('Stegosaurus', '🦎', 4, 0.5, 4, 1, 30, 14, 0, 1, { name: 'Spiky', icon: '🌵', effect: 'spikes', dmg: 0.5 }),
         card('Ankylosaurus', '🐊', 2.5, 3, 8, 3, 24, 21, 1),
-        card('Mammoth', '🦣', 2.5, 2, 12, 3, 21, 25),
-        card('T-Rex', '🦖', 2, 6, 12, 6, 17, 31, 1),
+        card('Mammoth', '🦣', 2, 2, 13, 3, 18, 26),
+        card('T-Rex', '🦖', 2, 6, 12, 6, 17, 31, 1, 1, { name: 'Feast', icon: '🍖', effect: 'feast', heal: 2 }),
       ],
     },
     Shark: {
       icon: '🦈',
+      style: 'Fast swarm',
       gather: { style: 'school', every: 20, size: 4, swim: 60, hint: 'Chase the shard schools' },
       passive: { name: 'Blood in the Water', icon: '🩸', effect: 'blood', bonus: 0.5 },
       spells: [
@@ -178,15 +203,16 @@ export const DEFAULT_CONFIG: Config = {
       ],
       cards: [
         //   name           icon  speed dmg hp cost walk size armor arms
-        card('Fish', '🐟', 7, 1, 4, 1, 38, 13),
-        card('Crab', '🦀', 5, 1, 2, 2, 28, 16, 2),
+        card('Fish', '🐟', 8, 1, 4, 1, 44, 13, 0, 1, { name: 'Pack', icon: '🐠', effect: 'pack', each: 0.5, top: 1 }),
+        card('Crab', '🦀', 6, 1, 3, 2, 28, 16, 2),
         card('Octopus', '🐙', 7, 1, 10, 2, 24, 21, 0, 3),
-        card('Pirate Ship', '⛵', 3, 6, 13, 7, 16, 32, 1),
+        card('Pirate Ship', '⛵', 3, 6, 13, 7, 19, 32, 1, 1, { name: 'Booty', icon: '🪙', effect: 'loot', mana: 2 }),
       ],
     },
     Farmer: {
       icon: '🧑‍🌾',
-      gather: { style: 'crop', every: 17, size: 3, ripe: 6, keep: 9, hint: 'Harvest crops once they ripen' },
+      style: 'Slow growers',
+      gather: { style: 'crop', every: 16, size: 3, ripe: 3.5, keep: 10, hint: 'Harvest crops once they ripen' },
       passive: { name: 'Home Cooking', icon: '🥧', effect: 'mend', every: 7 },
       spells: [
         { name: 'Growth Spurt', icon: '🥕', cost: 3, cooldown: 20, col: '#ffab5c', effect: 'grow', hp: 4, dmg: 1, size: 4 },
@@ -196,15 +222,16 @@ export const DEFAULT_CONFIG: Config = {
       ],
       cards: [
         //   name       icon  speed dmg hp cost walk size armor arms
-        card('Chicken', '🐔', 8, 1, 4, 1, 40, 13),
-        card('Pig', '🐷', 5, 1, 9, 2, 27, 18),
-        card('Bull', '🐂', 4, 3, 10, 4, 31, 23),
+        card('Chicken', '🐔', 12, 0.5, 4, 1, 38, 12),
+        card('Pig', '🐷', 4, 1, 8, 2, 24, 18, 0, 1, { name: 'Truffles', icon: '🍄', effect: 'forage', every: 35 }),
+        card('Bull', '🐂', 4, 2.5, 10, 4, 29, 22, 0, 1, { name: 'Well Fed', icon: '🌾', effect: 'fatten', every: 15, dmg: 0.5, times: 3 }),
         card('Tractor', '🚜', 3, 5, 14, 7, 17, 32, 1),
       ],
     },
     'Boulder Boy': {
       icon: '🗿',
-      gather: { style: 'ore', every: 17, max: 2, size: 3, dig: 1.6, hint: 'Stand at a rock to mine it' },
+      style: 'Armored wall',
+      gather: { style: 'ore', every: 15.5, max: 2, size: 3, dig: 1, hint: 'Stand at a rock to mine it' },
       passive: { name: 'Chip Off the Old Block', icon: '🪨', effect: 'crumble', hp: 2 },
       spells: [
         { name: 'Hard Hats', icon: '⛑️', cost: 3, cooldown: 24, col: '#ffd60a', effect: 'armor', plates: 1 },
@@ -214,9 +241,9 @@ export const DEFAULT_CONFIG: Config = {
       ],
       cards: [
         //   name           icon  speed dmg hp cost walk size armor arms
-        card('Pebble', '🪨', 4, 1, 4, 1, 30, 13),
-        card('Boulderback', '🐢', 4, 1.5, 5, 2, 19, 18, 2),
-        card('Mountain Ram', '🐏', 3, 3, 8, 3, 28, 21),
+        card('Pebble', '🪨', 4, 1, 3, 1, 25, 14, 1),
+        card('Boulderback', '🐢', 3, 1.5, 5, 2, 18, 19, 2, 1, { name: 'Shell', icon: '🐚', effect: 'shell', every: 12 }),
+        card('Mountain Ram', '🐏', 3, 2.5, 8, 3, 30, 20, 0, 1, { name: 'Headbutt', icon: '💥', effect: 'butt', push: 2 }),
         card('Volcano', '🌋', 2, 5, 12, 7, 14, 33, 1, 2),
       ],
     },

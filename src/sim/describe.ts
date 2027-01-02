@@ -1,5 +1,5 @@
 // Plain-language descriptions of everything in the game, written from the live numbers so they never go stale
-import { type CardDef, type Config, type PassiveDef, pushDistance, type SpellDef, type SpellEffect, summonTime, windupTime, type WizardName } from './config'
+import { type CardDef, type Config, type PassiveDef, pushDistance, type SpellDef, type SpellEffect, type TraitDef, summonTime, windupTime, type WizardName } from './config'
 import { ARENA } from './engine'
 
 export interface Fact { label: string; value: string; /** What the number means in play */ hint?: string }
@@ -8,9 +8,23 @@ export interface Description { icon: string; title: string; cost?: number; summa
 const secs = (n: number) => `${+n.toFixed(1)}s`
 const plain = (n: number) => String(+n.toFixed(1))
 
+export function briefTrait(a: TraitDef): string {
+  switch (a.effect) {
+    case 'spikes': return `Deals ${plain(a.dmg)} damage back to any creature that hurts it.`
+    case 'feast': return `Heals ${plain(a.heal)} health when it kills.`
+    case 'pack': return `Deals +${plain(a.each)} damage for each other one you have out, up to +${plain(a.top)}.`
+    case 'loot': return `Earns you ${plain(a.mana)} mana when it hurts the enemy wizard.`
+    case 'forage': return `Digs up 1 mana every ${secs(a.every)} it stays alive.`
+    case 'fatten': return `Gains 1 health and ${plain(a.dmg)} damage every ${secs(a.every)}, up to ${a.times} times.`
+    case 'shell': return `Grows back 1 lost armor every ${secs(a.every)}.`
+    case 'butt': return `Throws what it hits ${plain(a.push)} times as far.`
+  }
+}
+
 export function describeCard(c: Config, card: CardDef): Description {
   const every = c.attackGap / card.speed, heavy = card.size >= c.heavy
   const traits = [
+    card.trait ? `${card.trait.icon} ${card.trait.name}: ${briefTrait(card.trait)}` : '',
     heavy ? 'A heavy hitter: slow, but its blows throw survivors far.' : card.cost <= 1 ? 'Cheap and quick.' : '',
     card.arms > 1 ? `Hits up to ${card.arms} enemies at once.` : '',
     card.armor ? `Armor soaks up ${card.armor === 1 ? 'one whole hit' : `${card.armor} whole hits`}, however hard, and it holds its ground.` : '',
@@ -26,7 +40,7 @@ export function describeCard(c: Config, card: CardDef): Description {
       { label: 'Damage per second', value: (card.dmg / every).toFixed(2), hint: 'Against one target' },
       { label: 'Wind-up', value: secs(windupTime(c, card.size)), hint: 'Your window to step away or Shield' },
       { label: 'Walking speed', value: plain(card.walk) },
-      { label: 'Throws enemies', value: plain(Math.max(0, pushDistance(c, card.size))), hint: `The arena is ${ARENA.w} wide` },
+      { label: 'Throws enemies', value: plain(Math.max(0, pushDistance(c, card.size)) * (card.trait?.effect === 'butt' ? card.trait.push : 1)), hint: `The arena is ${ARENA.w} wide` },
       { label: 'Time to summon', value: secs(summonTime(c, card.cost)) },
     ],
   }
