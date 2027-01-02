@@ -12,7 +12,7 @@ export interface Loaded extends Preset { skipped: number }
 
 /** Not balance suggestions. Each pushes one thing far enough to feel it in a single match */
 export const EXTREMES: (Preset & { about: string })[] = [
-  { name: 'Double speed fights', about: 'Creatures attack and wind up twice as fast', changes: { attackGap: 6, 'windup.base': 0.2, 'windup.perSize': 0.014 } },
+  { name: 'Double speed fights', about: 'Creatures attack and wind up twice as fast', changes: { attackGap: 6, 'windup.base': 0.1, 'windup.perSize': 0.003 } },
   { name: 'Mana flood', about: 'A free mana every 2 seconds, and 10 to start', changes: { trickle: 2, 'startMana.you': 10, 'startMana.foe': 10 } },
   { name: 'Glass wizards', about: 'Wizards have 4 health, so the first big hit matters', changes: { wizardHp: 4 } },
 ]

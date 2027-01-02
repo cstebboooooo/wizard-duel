@@ -37,7 +37,7 @@ export function describeCard(c: Config, card: CardDef): Description {
       { label: 'Damage', value: plain(card.dmg) + (card.arms > 1 ? ` × ${card.arms}` : ''), hint: card.arms > 1 ? 'Per enemy hit' : undefined },
       { label: 'Attacks every', value: secs(every) },
       { label: 'Damage per second', value: (card.dmg / every).toFixed(2), hint: 'Against one target' },
-      { label: 'Wind-up', value: secs(windupTime(c, card.size)), hint: 'The window to step away or Shield' },
+      { label: 'Wind-up', value: secs(windupTime(c, card.size)), hint: 'The window to Shield' },
       { label: 'Walking speed', value: plain(card.walk) },
       { label: 'Time to summon', value: secs(castTime(c, card.cost)) },
     ],
@@ -118,7 +118,7 @@ export const describePassive = (c: Config, who: WizardName): Description => {
 }
 
 export const describeShield = (c: Config): Description => ({
-  icon: '🔮', title: 'Shield', summary: 'Hold it to block every attack on the wizard, for as long as the mana lasts. Instant, so raise it when something rears back to strike.',
+  icon: '🔮', title: 'Shield', summary: 'Hold it to block every attack on the wizard, for as long as the mana lasts. Instant, so raise it as something closes in or rears back.',
   facts: [{ label: 'Mana', value: `${+c.shield.drain.toFixed(2)} per second held` }, { label: 'Cooldown', value: 'None' }],
 })
 
