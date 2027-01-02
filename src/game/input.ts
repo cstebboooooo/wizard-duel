@@ -1,5 +1,5 @@
 // Keyboard and joystick. WASD or arrows walk, 1-4 summon, 5-8 cast spells, Q shield, E shockwave, R flips the casting menu,
-// P / Space / Escape pause, ` opens dev mode, F full screen
+// X takes back the last thing lined up, P / Space / Escape pause, ` opens dev mode, F full screen
 import { type Point, spellOrder } from '../sim/types'
 import { session } from './session'
 import { useGame } from './store'
@@ -27,7 +27,7 @@ const PRESS: Record<string, () => void> = {
   Digit1: () => session.order(0), Digit2: () => session.order(1), Digit3: () => session.order(2), Digit4: () => session.order(3),
   Digit5: () => session.order(spellOrder(0)), Digit6: () => session.order(spellOrder(1)), Digit7: () => session.order(spellOrder(2)), Digit8: () => session.order(spellOrder(3)),
   KeyQ: () => session.shield(), KeyE: () => session.blast(), KeyR: () => useGame.setState((s) => ({ menu: s.menu === 'spells' ? 'creatures' : 'spells' })),
-  KeyP: () => session.togglePause(), Space: () => session.togglePause(), KeyF: toggleFullscreen,
+  KeyX: () => session.takeBack(), KeyP: () => session.togglePause(), Space: () => session.togglePause(), KeyF: toggleFullscreen,
   Escape: () => (useGame.getState().panel ? session.closePanel() : session.togglePause()),
   Backquote: () => useGame.setState((s) => ({ devOpen: !s.devOpen })),
 }

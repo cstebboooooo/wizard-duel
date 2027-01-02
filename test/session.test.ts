@@ -68,3 +68,28 @@ test('you can pick your rival, or be surprised by someone else', async () => {
   session.restart()
   expect([session.match!.you.kind, session.match!.foe.kind]).toEqual(['Farmer', 'Boulder Boy'])
 })
+
+test('a press the game cannot act on says why', async () => {
+  const { session, useGame } = await load(), m = session.match!, said = () => m.fx.losses.filter((l) => l.no).map((l) => l.text)
+  session.shield()
+  expect(useGame.getState().pressed).toEqual({ what: 'shield', ok: true })
+  session.shield(); session.shield()
+  expect(useGame.getState().pressed).toEqual({ what: 'shield', ok: false })
+  expect(said()).toEqual(['Ready in 16s'])
+  m.you.mana = 5
+  session.order('s0') // High Tide, with no creature to speed up
+  expect(useGame.getState().pressed).toEqual({ what: 's0', ok: false })
+  expect(said()).toEqual(['Needs a creature out'])
+})
+
+test('a lined-up spell with nothing left to work on is dropped, and says so', async () => {
+  const { session, frames } = await load(), m = session.match!
+  m.foe.auto = false
+  m.you.mana = 0
+  session.order('s0')
+  expect(m.you.queue).toEqual(['s0'])
+  m.you.mana = 5; frames(1)
+  expect(m.you.queue).toEqual([])
+  expect(m.you.mana).toBeGreaterThanOrEqual(5)
+  expect(m.fx.losses.filter((l) => l.no).map((l) => l.text)).toEqual(['Needs a creature out'])
+})

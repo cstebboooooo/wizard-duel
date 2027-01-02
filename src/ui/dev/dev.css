@@ -120,3 +120,7 @@ body:has(.d-notice) .m-tuned { display: none }
   body:has(.d-panel) #root:has(.g-game):not(:has(.layer)) { width: 100% }
   .d-panel > header { gap: 6px; padding-block: 8px 6px }
 }
+/* The speeds get a line to themselves, and share it evenly */
+.d-segments[aria-labelledby=d-speed] { flex: 1 0 100%; display: flex }
+.d-segments[aria-labelledby=d-speed] button { flex: 1; min-width: 0; padding-left: 0; padding-right: 0 }
+:has(> #d-speed) { flex-wrap: wrap }

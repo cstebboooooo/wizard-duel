@@ -13,6 +13,10 @@ export type Who = 'you' | 'foe'
 /** How far through casting this it is, 0 to 1, or -1 when it isn't. In steps, so React only draws what shows */
 export const useCasting = (who: Who, what: Order) =>
   useMatch((m) => { const c = m[who].casting; return c?.what === what ? Math.round((c.t / c.time) * 40) / 40 : -1 }, -1)
+/** How many of something you have waiting in line */
+const useQueued = (what: Order) => useMatch((m) => m.you.queue.filter((q) => q === what).length, 0)
+/** Whether anything you press now has to wait its turn */
+const useBusy = () => useMatch((m) => !!m.you.casting || m.you.queue.length > 0, false)
 /** Whole mana still missing for something */
 export const useShort = (who: Who, cost: number) => useMatch((m) => Math.max(0, Math.ceil(cost - m[who].mana)), 0)
 export const fill = (k: number) => ({ '--k': k }) as CSSProperties
@@ -40,16 +44,17 @@ function Face({ card, hotkey, casting }: { card: CardDef; hotkey?: string; casti
 
 function YourCard({ card, index }: { card: CardDef; index: number }) {
   const config = useGame((s) => s.config), casting = useCasting('you', index), short = useShort('you', card.cost)
-  const next = useMatch((m) => m.you.next === index, false), busy = useMatch((m) => !!m.you.casting, false)
-  const note = casting >= 0 ? 'Being summoned now' : next ? 'Lined up next. Press again to take it back'
-    : short ? `Needs ${short} more mana` : busy ? 'Press to line it up after this cast' : 'Press to summon'
+  const waiting = useQueued(index), busy = useBusy()
+  const note = casting >= 0 ? 'Being summoned now. Press to line up another' : waiting ? `${waiting} lined up. Press to add another`
+    : short ? `Needs ${short} more mana. Press to line it up` : busy ? 'Press to line it up' : 'Press to summon'
   return (
     <Tip content={<><DescriptionView compact description={describeCard(config, card)} /><p className="g-tip-note">{note} <kbd>{index + 1}</kbd></p></>}>
       <Press
-        act={() => session.order(index)} aria-label={`${card.name}, ${card.cost} mana. ${note}`}
-        className={classes('g-card', card.size >= config.heavy && 'heavy', short > 0 && casting < 0 && 'off', next && 'next', casting >= 0 && 'casting')}
+        what={index} act={() => session.order(index)} aria-label={`${card.name}, ${card.cost} mana. ${note}`}
+        className={classes('g-card', card.size >= config.heavy && 'heavy', short > 0 && casting < 0 && 'off', waiting > 0 && 'next', casting >= 0 && 'casting')}
       >
         <Face card={card} hotkey={String(index + 1)} casting={casting} />
+        {waiting > 1 && <i className="g-count num">×{waiting}</i>}
       </Press>
     </Tip>
   )
@@ -72,9 +77,9 @@ const useWait = (who: Who, index: number) => useMatch((m) => Math.max(0, Math.ro
 function SpellCard({ who, kind, spell, index }: { who: Who; kind: WizardName; spell: SpellDef; index: number }) {
   const what = spellOrder(index), mine = who === 'you', key = String(index + 5)
   const config = useGame((s) => s.config), casting = useCasting(who, what), short = useShort(who, spell.cost), left = useWait(who, index)
-  const next = useMatch((m) => m[who].next === what, false), busy = useMatch((m) => !!m[who].casting, false), why = useMatch((m) => pointless(m, m[who], spell), '')
-  const note = casting >= 0 ? 'Being cast now' : next ? 'Lined up next. Press again to take it back'
-    : left > 0 ? `Ready in ${Math.ceil(left)}s` : short ? `Needs ${short} more mana` : why || (!mine ? 'Ready' : busy ? 'Press to line it up after this cast' : 'Press to cast')
+  const queued = useQueued(what), next = mine && queued > 0, busy = useBusy(), why = useMatch((m) => pointless(m, m[who], spell), '')
+  const note = casting >= 0 ? 'Being cast now' : next ? 'Lined up. Tap it in the line to take it back'
+    : left > 0 ? `Ready in ${Math.ceil(left)}s` : short ? `Needs ${short} more mana${mine ? '. Press to line it up' : ''}` : why || (!mine ? 'Ready' : busy ? 'Press to line it up' : 'Press to cast')
   const className = classes('g-card g-spell', spellKind(spell), !mine && 'rival', (left > 0 || short > 0 || !!why) && casting < 0 && 'off', next && 'next', casting >= 0 && 'casting')
   const face = (
     <>
@@ -91,7 +96,7 @@ function SpellCard({ who, kind, spell, index }: { who: Who; kind: WizardName; sp
   return (
     <Tip content={<><p className="g-tip-kind">{KIND_NAME[spellKind(spell)]}</p><DescriptionView compact description={describeSpell(config, kind, spell)} /><p className="g-tip-note">{note} {mine && <kbd>{key}</kbd>}</p></>}>
       {mine
-        ? <Press act={() => session.order(what)} className={className} aria-label={`${spell.name}, ${spell.cost} mana. ${briefSpell(spell)}. ${note}`}>{face}</Press>
+        ? <Press what={what} act={() => session.order(what)} className={className} aria-label={`${spell.name}, ${spell.cost} mana. ${briefSpell(spell)}. ${note}`}>{face}</Press>
         : <div tabIndex={0} className={className}>{face}</div>}
     </Tip>
   )

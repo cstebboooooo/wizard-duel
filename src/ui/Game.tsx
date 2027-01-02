@@ -3,6 +3,7 @@ import { useGame } from '../game/store'
 import './game/game.css'
 import { Arena } from './game/Arena'
 import { Cards } from './game/Cards'
+import { Line } from './game/Line'
 import { Powers } from './game/Powers'
 import { Side } from './game/Side'
 import { Stick } from './game/Stick'
@@ -35,6 +36,7 @@ export function Game() {
       <Toolbar />
       <Arena numbers />
       <div className="g-controls">
+        <Line kind={hero} />
         <Cards who="you" kind={hero} />
         <div className="g-powers"><Stick /><Powers who="you" /></div>
       </div>

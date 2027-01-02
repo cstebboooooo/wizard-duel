@@ -25,7 +25,7 @@ function Power({ who, what, description: d, cooldown }: { who: Who; what: Kind; 
   )
   return (
     <Tip content={<><DescriptionView compact description={d} /><p className="g-tip-note">{note} {mine && <kbd>{KEY[what]}</kbd>}</p></>}>
-      {mine ? <Press act={ACT[what]} className={className} aria-label={`${d.title}. ${note}`}>{face}</Press> : <div tabIndex={0} className={className}>{face}</div>}
+      {mine ? <Press what={what} act={ACT[what]} className={className} aria-label={`${d.title}. ${note}`}>{face}</Press> : <div tabIndex={0} className={className}>{face}</div>}
     </Tip>
   )
 }
