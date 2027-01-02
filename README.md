@@ -3,7 +3,7 @@
 A browser game: pick a wizard (Dinosaur or Shark), summon creatures with mana, and beat your rival.
 
 - The whole game is in `index.html`. Open that file in a browser to play it.
-- Creature attack speed, damage, health, mana cost, walking speed and enemies hit per attack are in the `BOOK` list near the top of the script.
+- Creature attack speed, damage, health, mana cost, walking speed, size and enemies hit per attack are in the `BOOK` list near the top of the script. Creatures of size `HEAVY` or more glow, shake the arena and get a red card. Each health box is worth `HP_PER_BOX`.
 - When a creature takes damage and survives, it goes back to the start of its side with the health it has left.
 - Mana trickles in very slowly (`TRICKLE`). Most of it comes from walking your wizard over Primal Shards (`SHARD`), using the on-screen joystick, or WASD / arrow keys.
 - Both wizards can Shield themselves (`SHIELD`) and send out a Shockwave that hurts nearby enemy creatures (`BLAST`). Both are free but have a cooldown.
