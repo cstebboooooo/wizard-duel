@@ -45,7 +45,7 @@ function Face({ card, hotkey, casting }: { card: CardDef; hotkey?: string; casti
 function YourCard({ card, index }: { card: CardDef; index: number }) {
   const config = useGame((s) => s.config), casting = useCasting('you', index), short = useShort('you', card.cost)
   const waiting = useQueued(index), busy = useBusy()
-  const note = casting >= 0 ? 'Being summoned now. Press to line up another' : waiting ? `${waiting} lined up. Press to add another`
+  const note = casting >= 0 ? 'Being summoned now. Press to line up another' : waiting ? `${waiting} queued. Press to add another, or ✕ above to unqueue`
     : short ? `Needs ${short} more mana. Press to line it up` : busy ? 'Press to line it up' : 'Press to summon'
   return (
     <Tip content={<><DescriptionView compact description={describeCard(config, card)} /><p className="g-tip-note">{note} <kbd>{index + 1}</kbd></p></>}>
@@ -78,7 +78,7 @@ function SpellCard({ who, kind, spell, index }: { who: Who; kind: WizardName; sp
   const what = spellOrder(index), mine = who === 'you', key = String(index + 5)
   const config = useGame((s) => s.config), casting = useCasting(who, what), short = useShort(who, spell.cost), left = useWait(who, index)
   const queued = useQueued(what), next = mine && queued > 0, busy = useBusy(), why = useMatch((m) => pointless(m, m[who], spell), '')
-  const note = casting >= 0 ? 'Being cast now' : next ? 'Lined up. Tap it in the line to take it back'
+  const note = casting >= 0 ? 'Being cast now' : next ? 'Queued. Press ✕ above to unqueue'
     : left > 0 ? `Ready in ${Math.ceil(left)}s` : short ? `Needs ${short} more mana${mine ? '. Press to line it up' : ''}` : why || (!mine ? 'Ready' : busy ? 'Press to line it up' : 'Press to cast')
   const className = classes('g-card g-spell', spellKind(spell), !mine && 'rival', (left > 0 || short > 0 || !!why) && casting < 0 && 'off', next && 'next', casting >= 0 && 'casting')
   const face = (

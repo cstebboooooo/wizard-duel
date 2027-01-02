@@ -60,8 +60,9 @@ function Controls({ hero }: { hero: WizardName }) {
     [['E'], 'Shockwave'],
     [spells.map((_, i) => String(i + 5)), 'Cast a spell'],
     [['R'], 'Creatures or spells'],
-    [['X'], 'Take back the last in line'],
+    [['X'], 'Unqueue the last one'],
     [['P', 'Esc'], 'Pause and resume'],
+    [['T'], 'Tooltips on or off'],
     [['F'], 'Full screen'],
     [['`'], 'Dev mode'],
   ]
