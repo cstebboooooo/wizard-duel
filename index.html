@@ -8,11 +8,11 @@ canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:2/3;object-fit:contain;to
 #bar{display:flex;flex-direction:column;gap:6px;width:96%;max-width:460px;margin:6px 0 calc(8px + env(safe-area-inset-bottom));touch-action:none}
 .row{display:flex;gap:6px;align-items:center}
 button{flex:1;min-width:0;padding:10px 2px;font:700 14px system-ui;border:0;border-radius:12px;background:#4f7cff;color:#fff;touch-action:manipulation}
-.card{padding:5px 8px 6px;background:#2c4288;box-shadow:inset 0 0 0 2px #6f95ff;font-size:12px}
+.card{padding:5px 6px 6px;background:#2c4288;box-shadow:inset 0 0 0 2px #6f95ff;font-size:12px}
 .top{display:flex;justify-content:space-between;align-items:center;font-size:24px;line-height:28px}
 .cost{min-width:12px;padding:0 6px;border-radius:11px;background:#5fd0ff;color:#0d1a2b;font-size:15px;line-height:22px;text-align:center}
-.name{text-align:left;line-height:15px;color:#c9d4ee}
-.stats{display:flex;justify-content:space-between;line-height:17px;white-space:nowrap;font-size:11px;letter-spacing:-.4px}
+.name{text-align:left;line-height:15px;font-size:11px;letter-spacing:-.3px;white-space:nowrap;color:#c9d4ee}
+.stats{display:grid;grid-template-columns:1.15fr 1fr;text-align:left;line-height:16px;white-space:nowrap;font-size:11px;letter-spacing:-.4px}
 .heavy{background:#6b2436;box-shadow:inset 0 0 0 2px #ff6b7d}
 .off{background:#262c3b;box-shadow:inset 0 0 0 2px #3a4257}
 .off .cost{background:#59647c;color:#fff}
@@ -37,13 +37,14 @@ const SHIELD={time:2,cooldown:10};
 const BLAST={radius:75,dmg:2,cooldown:15};
 const WALK={you:170,foe:105}; // wizard walking speed
 const ARM_REACH=25; // gap a multi-hit creature can reach across for its extra targets
-// Creature numbers: attack speed, damage, hp, mana cost, walking speed, size, enemies hit per attack (1 if left out)
+// Creature numbers: attack speed, damage, hp, mana cost, walking speed, size, armor (0 if left out), enemies hit per attack (1 if left out)
+// Each point of armor soaks up one whole hit, however hard, and the creature holds its ground instead of being sent back
 // Small ones are quick and cheap, and buy time: any hit sends a creature back. Heavy ones are slow, huge and keep coming
 const HEAVY=26; // creatures this size or bigger look and land like a threat
 const HP_PER_BOX=2; // health each box around a creature stands for
 const BOOK={
- Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,1,8,1,52,14],['Ankylosaurus','🐊',2.5,6,16,3,36,21],['T-Rex','🦖',2,12,24,6,24,31]]},
- Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:12,effect:'fast',time:6,col:'#4dffe1'},cards:[['Fish','🐟',7,2,8,1,58,13],['Octopus','🐙',7,2,20,2,36,21,3],['Pirate Ship','⛵',3,12,26,7,22,32]]}};
+ Dinosaur:{icon:'🦕',spell:{name:'Stone Hide',icon:'🪨',cost:3,cooldown:12,effect:'tough',time:6,col:'#ffc94d'},cards:[['Stegosaurus','🦎',4,1,8,1,52,14],['Ankylosaurus','🐊',2.5,6,16,3,36,21,1],['Mammoth','🦣',2.5,4,24,3,32,25],['T-Rex','🦖',2,12,24,6,24,31,1]]},
+ Shark:{icon:'🦈',spell:{name:'High Tide',icon:'🌊',cost:3,cooldown:12,effect:'fast',time:6,col:'#4dffe1'},cards:[['Fish','🐟',7,2,8,1,58,13],['Crab','🦀',5,2,4,2,42,16,3],['Octopus','🐙',7,2,20,2,36,21,0,3],['Pirate Ship','⛵',3,12,26,7,22,32,1]]}};
 let you,foe,units,shards,over,last=0,clock=0,think,want,flash=null,shake=0,puffs=[],rings=[],playing=false;
 const keys=new Set(),stick={x:0,y:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -73,9 +74,9 @@ function start(k){
     quick('<b>💥</b>Shockwave',()=>blast(you),powers,'power'),
     quick('<b>'+you.spell.icon+'</b>'+you.spell.name+' <span class="cost" style="font-size:12px;line-height:16px">'+you.spell.cost+'</span>',()=>cast(you),powers,'power')];
 }
-function cardLabel([name,icon,speed,dmg,hp,cost,walk,size,arms=1]){
+function cardLabel([name,icon,speed,dmg,hp,cost,walk,size,armor=0,arms=1]){
   return '<div class="top"><span style="font-size:'+Math.min(28,size+5)+'px">'+icon+'</span><span class="cost">'+cost+'</span></div><div class="name">'+name+'</div><div class="stats"><span>❤️'+hp
-    +'</span><span>⚔️'+dmg+(arms>1?'×'+arms:'')+'</span><span>⏱️'+(5/speed).toFixed(1)+'</span></div>';
+    +'</span><span>'+(armor?'🛡️'+armor:'')+'</span><span>⚔️'+dmg+(arms>1?'×'+arms:'')+'</span><span>⏱️'+(5/speed).toFixed(1)+'</span></div>';
 }
 // Once a game ends, the controls turn into a quick rematch
 function rematch(){
@@ -98,11 +99,11 @@ function makeStick(to){
   s.onpointermove=move;
   s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{if(e.pointerId===held){held=null;set(0,0)}};
 }
-// Keyboard: WASD or arrows to walk, 1-3 to summon, Q shield, E shockwave, R spell
+// Keyboard: WASD or arrows to walk, 1-4 to summon, Q shield, E shockwave, R spell
 onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   keys.add(e.code);if(!playing||e.repeat)return;
-  const n=['Digit1','Digit2','Digit3'].indexOf(e.code);
+  const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
   if(n>=0)summon(you,you.cards[n]);
   if(e.code=='KeyQ')shield(you);if(e.code=='KeyE')blast(you);if(e.code=='KeyR')cast(you);
 };
@@ -110,10 +111,10 @@ onkeyup=e=>keys.delete(e.code);
 onblur=()=>keys.clear();
 
 // ---- Actions ----
-function summon(p,[name,icon,speed,dmg,hp,cost,walk,r,arms=1]){
+function summon(p,[name,icon,speed,dmg,hp,cost,walk,r,armor=0,arms=1]){
   if(over||p.mana<cost)return false;
   const y=p.y-p.side*(p.r+r);
-  p.mana-=cost;units.push({name,icon,dmg,walk,r,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,side:p.side,
+  p.mana-=cost;units.push({name,icon,dmg,walk,r,armor,plates:armor,arms,grab:[],hp,max:hp,wait:5/speed,cd:0,fast:0,tough:0,side:p.side,
     x:clamp(p.x+Math.random()*30-15,r,360-r),y:p.side==1?Math.max(y,270+r):Math.min(y,270-r)});
   if(r>=HEAVY){shake=.35;flash={text:icon+' '+name+'!',col:p.side==1?'#9db8ff':'#ff6b7d',t:1}}
   return true;
@@ -139,6 +140,7 @@ function blast(p){
 // Returns whether any damage got through
 function hurt(o,dmg){
   if(o.shield>0)return false;
+  if(o.armor>0){o.armor--;puffs.push({x:o.x,y:o.y-o.r,t:.4,icon:'🛡️'});return false}
   o.hp-=dmg/(o.tough>0?2:1);return true;
 }
 // A creature that survives a hit goes back to the start of its side, keeping its health and everything else
@@ -234,13 +236,13 @@ function creature(u){
   disc(o,u.r,mine?(heavy?'#1d3794':'#4f7cffcc'):(heavy?'#7d1024':'#e0485acc'));
   if(heavy)circle(o,u.r-1,mine?'#9db8ff':'#ff6b7d',2);
   x.save();x.translate(a,b+1);if(heavy)x.rotate(Math.sin(last/260)*.07);text(u.icon,0,0,u.r*1.35);x.restore();
-  // Health: a half ring of boxes over the top, emptying from the right
-  const n=Math.ceil(u.max/HP_PER_BOX),R=u.r+7,slot=Math.PI/n,space=1.5/R,left=u.hp/u.max;
+  // A half ring of boxes over the top, emptying from the right: health first, then yellow armor on the end
+  const hearts=Math.ceil(u.max/HP_PER_BOX),n=hearts+u.plates,R=u.r+7,slot=Math.PI/n,space=1.5/R;
   x.lineWidth=heavy?7:5;x.lineCap='butt';
   const box=(k,part,col)=>{const from=Math.PI+k*slot+space/2;x.strokeStyle=col;x.beginPath();x.arc(a,b,R,from,from+(slot-space)*part);x.stroke()};
   for(let k=0;k<n;k++){
-    const part=clamp(u.hp/HP_PER_BOX-k,0,1);
-    box(k,1,'#00000080');if(part>0)box(k,part,left>.6?'#6ee787':left>.3?'#ffd454':'#ff6b5e');
+    const plate=k>=hearts,part=clamp(plate?u.armor-(k-hearts):u.hp/HP_PER_BOX-k,0,1);
+    box(k,1,'#00000080');if(part>0)box(k,part,plate?'#ffd60a':u.hp/u.max>.4?'#6ee787':'#ff5b4f');
   }
 }
 function draw(){
@@ -258,7 +260,7 @@ function draw(){
   }
   // Heavy creatures go underneath, so small ones stay visible in a crowd
   for(const u of [...units].sort((a,b)=>b.r-a.r))creature(u);
-  for(const p of puffs){x.globalAlpha=p.t/.4;text('💨',p.x,p.y,26);x.globalAlpha=1}
+  for(const p of puffs){x.globalAlpha=p.t/.4;text(p.icon||'💨',p.x,p.y,26);x.globalAlpha=1}
   for(const r of rings){x.globalAlpha=r.t/.4;circle(r,BLAST.radius*(1-r.t/.4*.7),r.side==1?'#9db8ff':'#ff9aa6',7);x.globalAlpha=1}
   for(const p of[you,foe]){
     disc(p,22,p.side==1?'#4f7cff':'#e0485a');text(p.icon,p.x,p.y+1,28);
